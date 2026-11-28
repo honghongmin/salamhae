@@ -2,7 +2,7 @@
 // 형식, 빠진 번역, 같은 레벨 안 중복, 만들기 칩, 대화 문제 정답 범위, 용어집 단어가 대화에 있는지
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const ctx={};ctx.window=ctx;vm.createContext(ctx);
-for(const f of ['hangul.js','content1.js','content2.js','content3.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),ctx);
+for(const f of ['hangul.js','content1.js','content2.js','content3.js','content_en.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),ctx);
 const SH=ctx.window.SH;let err=0,warn=0;
 const E=m=>{err++;console.log('❌ '+m)},Wn=m=>{warn++;console.log('⚠️  '+m)};
 const AR=/[؀-ۿ]/,KO=/[가-힣ㄱ-ㆎ]/;
@@ -39,6 +39,7 @@ for(const L of [1,2,3]){
   const all=new Set();d.lines.forEach((l,j)=>{chk(l.s,null,`L${L} DL${i} s`);chk(l.ko,KO,`L${L} DL${i}-${j} ko`);chk(l.ar,AR,`L${L} DL${i}-${j} ar`);chk(l.en,null,`L${L} DL${i}-${j} en`);tok(l.ko).forEach(x=>all.add(x))});
   Object.entries(d.g).forEach(([k,v])=>{if(!all.has(k))E(`L${L} DL${i} 용어집 단어가 대화에 없음: ${k}`);if(!Array.isArray(v)||v.length!==3)E(`L${L} DL${i} 용어집 형식 ${k}`);else{chk(v[1],AR,`L${L} DL${i} g ${k}`);chk(v[2],null,`L${L} DL${i} g ${k} en`)}});
   if(d.q.length!==2)E(`L${L} DL${i} 문제 2개 아님`);d.q.forEach(q=>{chk(q.q,AR,'q');chk(q.qe,null,'qe');chk(q.e,null,'e');if(q.o.length!==4||q.a<0||q.a>3)E(`L${L} DL${i} 문제 형식`)})});
+ DL.forEach((d,i)=>d.q.forEach((q,qi)=>{const e=SH.DLE&&SH.DLE[L]&&SH.DLE[L][i]&&SH.DLE[L][i][qi];if(!e||!e.e||!e.o||e.o.length!==q.o.length||e.o.some(x=>!x))E(`L${L} DL${i} 문제${qi} 영어 보기·해설 빠짐`)}));
  const seenG=new Set(W.map(w=>w[0]));GX.forEach(g=>{if(g.length!==3)E(`L${L} GX 형식 ${g}`);chk(g[0],KO,'GX');chk(g[1],AR,'GX '+g[0]);chk(g[2],null,'GX en');if(seenG.has(g[0]))E(`L${L} GX 중복 ${g[0]}`);seenG.add(g[0])});
  console.log(`L${L}: 단어 ${W.length}, 문장 ${SL.length}, 만들기 ${WL.length}, 대화 ${DL.length}, 게임 단어 ${GX.length} (게임 총 ${W.length+GX.length})`);
 }

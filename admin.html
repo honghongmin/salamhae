@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>살람해 관리자 통계</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#1b1530;--mute:#6b6585;--line:#e4def5;--brand:#5b3cc4;--pink:#e9467a;--ok:#18865a;--soft:#f4f1ff}
+@media(prefers-color-scheme:dark){:root{--bg:#120e22;--ink:#f1edff;--mute:#aca4cc;--line:#2f2752;--brand:#7a5cf0;--pink:#ff6b98;--ok:#4fd39a;--soft:#1e1838}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:26px 0 8px}
+.note{color:var(--mute);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.kpi{border:1px solid var(--line);border-radius:14px;padding:12px 14px}.kpi b{display:block;font-size:26px;line-height:1.2}.kpi span{color:var(--mute);font-size:13px}
+.kpi.main{border-color:var(--brand);background:var(--soft)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:500}
+.btn{min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:var(--brand);color:#fff;font-weight:700;cursor:pointer;font-size:15px}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.chart{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--mute)}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.bars div{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}.bars span{width:120px;flex:none}.bars em{height:14px;border-radius:4px;background:var(--brand);display:inline-block;min-width:2px}
+.err{color:var(--pink)}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><h1>살람해 관리자 통계</h1><p class="note">불러오는 중…</p></div>
+<script src="config.js?v=4"></script>
+<script type="module">
+const B='https://www.gstatic.com/firebasejs/10.12.2/';
+const [a,au,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+const app=a.initializeApp(window.FIREBASE_CONFIG),auth=au.getAuth(app),db=fs.getFirestore(app);
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0'),fmt=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addD=(s,k)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+k);return fmt(d)};
+const weekStart=s=>{const d=new Date(s+'T12:00:00'),w=(d.getDay()+6)%7;return addD(s,-w)};
+const LVN=['한글(0)','기초(1)','중급(2)','고급(3)'],LGN={ar:'아랍어',ar_en:'아랍어(영어)',en:'영어',en_ar:'영어(아랍어)','':'미설정'};
+const DAYS=14;
+function login(msg){$('#app').innerHTML=`<h1>살람해 관리자 통계</h1><p class="note">관리자 구글 계정(dtsoohong@gmail.com)으로 로그인해야 볼 수 있어요.</p>${msg?`<p class="err">${msg}</p>`:''}<button class="btn" id="go">구글로 로그인</button>`;$('#go').onclick=async()=>{try{await au.signInWithPopup(auth,new au.GoogleAuthProvider())}catch(e){login('로그인 실패: '+esc(e.code||e.message))}}}
+au.onAuthStateChanged(auth,u=>{if(!u||u.isAnonymous)return login();load(u).catch(e=>login(e.code==='permission-denied'?'이 계정은 관리자 권한이 없어요: '+esc(u.email):'오류: '+esc(e.message)))});
+async function load(u){
+ $('#app').innerHTML='<h1>살람해 관리자 통계</h1><p class="note">불러오는 중…</p>';
+ const t=fmt(new Date()),dates=[];for(let k=DAYS-1;k>=0;k--)dates.push(addD(t,-k));
+ const docs=await Promise.all(dates.map(d=>fs.getDoc(fs.doc(db,'stats',d)).then(s=>s.exists()?s.data():{})));
+ const S={};dates.forEach((d,i)=>S[d]=docs[i]);
+ const row=d=>{const m=S[d]||{},ids=Object.keys(m);const nw=ids.filter(id=>m[id].f===d).length;return{d,v:ids.length,nw,ret:ids.length-nw,c:ids.filter(id=>m[id].c).length}};
+ const R=dates.map(row);
+ const ret=(d,k)=>{const nd=addD(d,k);if(nd>t)return null;const m=S[d]||{},n=S[nd];if(!n)return null;const cohort=Object.keys(m).filter(id=>m[id].f===d);if(!cohort.length)return null;return{n:cohort.length,r:cohort.filter(id=>n[id]).length}};
+ const all=new Set();dates.forEach(d=>Object.keys(S[d]).forEach(id=>all.add(id)));
+ const last7=new Set();dates.slice(-7).forEach(d=>Object.keys(S[d]).forEach(id=>last7.add(id)));
+ const tm=S[t]||{},lv={},lg={};Object.values(tm).forEach(v=>{lv[v.l|0]=(lv[v.l|0]||0)+1;lg[v.g||'']=(lg[v.g||'']||0)+1});
+ // 최근 7일 방문자 기준 레벨·언어
+ const lv7={},lg7={},latest={};dates.forEach(d=>Object.entries(S[d]).forEach(([id,v])=>latest[id]=v));[...last7].forEach(id=>{const v=latest[id];lv7[v.l|0]=(lv7[v.l|0]||0)+1;lg7[v.g||'']=(lg7[v.g||'']||0)+1});
+ let cnt={};try{const c=async(q)=>(await fs.getCountFromServer(q)).data().count;cnt.groups=await c(fs.collection(db,'groups'));cnt.chal=await c(fs.collection(db,'challenges'));cnt.rooms=await c(fs.collection(db,'rooms'))}catch(e){cnt.err=e.code}
+ let board={};try{const s=await fs.getDoc(fs.doc(db,'boards',weekStart(t)));board=s.exists()?s.data():{}}catch(e){}
+ const top=Object.entries(board).map(([id,v])=>({id,...v})).sort((x,y)=>(y.w|0)-(x.w|0)).slice(0,15);
+ // 재방문율: 최근 7일 중 오늘 제외 신규 코호트의 다음날 재방문
+ let c1n=0,c1r=0,c7n=0,c7r=0;dates.forEach(d=>{const a1=ret(d,1);if(a1){c1n+=a1.n;c1r+=a1.r}const a7=ret(d,7);if(a7){c7n+=a7.n;c7r+=a7.r}});
+ const pct=(r,n)=>n?Math.round(r/n*100)+'%':'—';
+ const today=R[R.length-1];
+ const max=Math.max(1,...R.map(r=>r.v)),W=900,H=200,bw=W/DAYS;
+ const svg=`<svg class="chart" viewBox="0 0 ${W} ${H+28}" role="img" aria-label="최근 14일 방문자">${R.map((r,i)=>{const hN=r.nw/max*H,hR=r.ret/max*H,x=i*bw+6,w=bw-12;return `<rect x="${x}" y="${H-hR-hN}" width="${w}" height="${hN}" fill="var(--pink)" rx="3"/><rect x="${x}" y="${H-hR}" width="${w}" height="${hR}" fill="var(--brand)" rx="3"/><text x="${x+w/2}" y="${H-hR-hN-4}" font-size="12" text-anchor="middle" fill="var(--ink)">${r.v||''}</text><text x="${x+w/2}" y="${H+18}" font-size="11" text-anchor="middle" fill="var(--mute)">${r.d.slice(5)}</text>`}).join('')}</svg>`;
+ const bars=(o,names)=>{const tot=Object.values(o).reduce((a,b)=>a+b,0)||1;return `<div class="bars">${Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><span>${esc(names[k]??k)}</span><em style="width:${v/tot*60}%"></em> ${v}명</div>`).join('')||'<p class="note">아직 없음</p>'}</div>`};
+ $('#app').innerHTML=`<div class="row"><h1 style="flex:1">살람해 관리자 통계</h1><span class="note">${esc(u.email)}</span><button class="btn ghost" id="re">새로고침</button><button class="btn ghost" id="out">로그아웃</button></div>
+ <p class="note">앱을 연 사람 기준이에요 (처음 시작 화면을 끝낸 사람만). 통계는 2026-11-28 배포 이후부터 쌓여요.</p>
+ <div class="kpis">
+  <div class="kpi main"><span>오늘 방문</span><b>${today.v}</b><span>신규 ${today.nw} · 재방문 ${today.ret}</span></div>
+  <div class="kpi main"><span>다음날 재방문율 (D1)</span><b>${pct(c1r,c1n)}</b><span>신규 ${c1n}명 중 ${c1r}명</span></div>
+  <div class="kpi"><span>7일 뒤 재방문율 (D7)</span><b>${pct(c7r,c7n)}</b><span>신규 ${c7n}명 중 ${c7r}명</span></div>
+  <div class="kpi"><span>오늘 다섯 칸 완료</span><b>${today.c}</b><span>방문자의 ${pct(today.c,today.v)}</span></div>
+  <div class="kpi"><span>최근 7일 사용자</span><b>${last7.size}</b><span>14일 ${all.size}명</span></div>
+  <div class="kpi"><span>그룹 / 도전장 / 단체전 방</span><b>${cnt.err?'—':`${cnt.groups} / ${cnt.chal} / ${cnt.rooms}`}</b><span>${cnt.err?'권한 오류':'누적'}</span></div>
+ </div>
+ <h2>최근 14일 방문자</h2><div class="legend"><span><i style="background:var(--brand)"></i>재방문</span><span><i style="background:var(--pink)"></i>신규</span></div>${svg}
+ <h2>날짜별</h2><table><tr><th>날짜</th><th>방문</th><th>신규</th><th>재방문</th><th>다섯 칸 완료</th><th>다음날 재방문</th></tr>${R.slice().reverse().map(r=>{const a=ret(r.d,1);return `<tr><td>${r.d}</td><td>${r.v}</td><td>${r.nw}</td><td>${r.ret}</td><td>${r.c}</td><td>${a?`${a.r}/${a.n} (${pct(a.r,a.n)})`:'—'}</td></tr>`}).join('')}</table>
+ <h2>최근 7일 사용자 — 레벨</h2>${bars(lv7,LVN)}
+ <h2>최근 7일 사용자 — 언어 설정</h2>${bars(lg7,LGN)}
+ <h2>이번 주 공부 점수 상위 15</h2><table><tr><th>닉네임</th><th>레벨</th><th>연속</th><th>주간 점수</th><th>게임 최고</th></tr>${top.map(r=>`<tr><td>${esc(r.n)}</td><td>${LVN[r.l|0]}</td><td>${r.s|0}</td><td>${r.w|0}</td><td>${r.g|0}</td></tr>`).join('')||'<tr><td colspan="5" class="note">아직 없음</td></tr>'}</table>`;
+ $('#re').onclick=()=>load(u);$('#out').onclick=()=>au.signOut(auth);
+}
+</script>
+</body>
+</html>

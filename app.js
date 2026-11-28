@@ -6,7 +6,13 @@ const SH=window.SH,$=s=>document.querySelector(s),$$=s=>[...document.querySelect
 const APP_KO='살람해',APP_EN='Salamhae',APP_AR='سلامهي'; // 아랍어 표기는 원어민 확인 필요
 const LS='salamhae-state',INT=[1,3,7,14,30],PARTS=['w','r','s','k','a'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const X=(ar,en)=>`${ar}${en?` <span class="en" dir="ltr">${en}</span>`:''}`;
+const LANGS=[['ar','العربية','Arabic'],['ar_en','العربية (English)','Arabic (English)'],['en','English','English'],['en_ar','English (العربية)','English (Arabic)']];
+const LG=()=>window.__SH_LANG||'ar_en';
+const enMain=()=>LG()[0]==='e';
+const subOf=()=>({ar_en:'en',en_ar:'ar'})[LG()]||'';
+const prim=(ar,en)=>enMain()?(en||ar):(ar||en);
+const X=(ar,en)=>{const m=prim(ar,en),sb=subOf(),o=sb==='en'?en:sb==='ar'?ar:'';return `${m}${o&&o!==m?` <span class="en" dir="${sb==='en'?'ltr':'rtl'}">${o}</span>`:''}`};
+const M=(ar,en)=>X(esc(ar),esc(en));
 const KO=(t,c='')=>`<span class="kr ${c}" dir="ltr" lang="ko">${esc(t)}</span>`;
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -25,10 +31,11 @@ const lvName=l=>X(LVN[l][0],LVN[l][1]);
 const AR_NUM=n=>String(n);
 
 /* ---------- 상태 ---------- */
-const blank=()=>({nick:'',level:-1,cnt:{0:0,1:0,2:0,3:0},days:{},srs:{},star:{},gw:{},tests:[],en:true,pr:null,code:'',groups:[],gb:{wk:'',best:0},chals:[],guided:false,lgd:[],updated:0});
+const blank=()=>({nick:'',level:-1,cnt:{0:0,1:0,2:0,3:0},days:{},srs:{},star:{},gw:{},tests:[],lang:'',en:true,pr:null,code:'',groups:[],gb:{wk:'',best:0},chals:[],guided:false,lgd:[],updated:0});
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let S=Object.assign(blank(),lsGet(LS)||{});
+if(!S.lang&&S.nick&&S.guided)S.lang=S.en===false?'ar':'ar_en';
 let FB=null,ready=false,saveT=null,T=null,G=null,RM=null,TP=null;
 const K={open:null,rv:false,ri:0,ob:{st:0},pop:null,rk:{scope:'all',g:'',tab:'s'},wf:'all',wopen:null,set:false,pend:null};
 const NET={board:null,boardAt:0,league:null,leagueAt:0,groups:{},chals:{},chalAt:0,pokes:[],rooms:[],roomsUn:null,gch:{},gchAt:{}};
@@ -98,7 +105,7 @@ function sylDistract(s,R){if(!isSyl(s))return[];const[a,b,c]=dec(s),out=new Set(
 /* ---------- 공통 조각 ---------- */
 function ck(on){return on?`<span class="ck y">✓ ${X('تمّ','done')}</span>`:''}
 function starBtn(id){const on=!!S.star[id];return `<button class="ib st${on?' on':''}" data-a="star" data-id="${esc(id)}" aria-label="نجمة">${IC.star}</button>`}
-function prLine(w){if(!w.rom&&!w.arp)return'';return `<div class="pr"><span dir="rtl">${esc(w.arp||'')}</span> · <span dir="ltr">${esc(w.rom||'')}</span></div>`}
+function prLine(w){if(!w.rom&&!w.arp)return'';return `<div class="pr">${LG()==='en'||!w.arp?'':`<span dir="rtl">${esc(w.arp)}</span> · `}<span dir="ltr">${esc(w.rom||'')}</span></div>`}
 function chipsSeeded(arr,seed){return shuf(arr.map((t,i)=>({t,i})),rng(seed))}
 const tok=s=>String(s).replace(/[.,!?~…]/g,' ').split(/\s+/).filter(Boolean);
 const normK=s=>tok(s).join(' ');
@@ -108,8 +115,8 @@ function header(){const d=S.level>=0?plan():null,st=streak();
  const lab=S.level===0?[['حروف','Letters'],['استمع','Listen'],['ركّب','Build'],['اقرأ','Read'],['راجع','Review']]:[['كلمات','Words'],['مراجعة','Review'],['جُمل','Sentences'],['ركّب','Build'],['حوار','Dialogue']];
  return `<header class="top"><div class="wrap"><div class="hrow"><div class="grow"><div class="brand"><span dir="ltr" lang="ko">${APP_KO}</span> · ${APP_AR}</div><div class="hi">${X('أهلًا','Hi')}<b>${esc(S.nick)}</b></div><span class="lv">${lvName(S.level)}</span></div>
  <div class="big" dir="ltr">${st}<small>${X('أيام متتالية','day streak')}</small></div><a class="ib gear" href="#set" aria-label="الإعدادات">${IC.gear}</a></div>
- ${d?`<div class="track">${PARTS.map((p,i)=>`<div class="seg${d.p[p]?' on':''}"><i>${d.p[p]?'✓':i+1}</i>${lab[i][0]}</div>`).join('')}</div>`:''}</div></header>`}
-function tabs(v){return `<nav class="tabs" aria-label="القائمة"><div class="wrap tabin">${TABS.map(([k,a,e])=>`<a href="#${k}" class="${v===k?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${NAV[k]}</svg><span>${a}</span></a>`).join('')}</div></nav>`}
+ ${d?`<div class="track">${PARTS.map((p,i)=>`<div class="seg${d.p[p]?' on':''}"><i>${d.p[p]?'✓':i+1}</i>${prim(lab[i][0],lab[i][1])}</div>`).join('')}</div>`:''}</div></header>`}
+function tabs(v){return `<nav class="tabs" aria-label="القائمة"><div class="wrap tabin">${TABS.map(([k,a,e])=>`<a href="#${k}" class="${v===k?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${NAV[k]}</svg><span>${prim(a,e)}</span></a>`).join('')}</div></nav>`}
 
 /* ---------- 오늘 ---------- */
 function sec(k,title,sub,body,done){const open=K.open===k;return `<section class="part${open?' open':''}${done?' done':''}"><button class="phead" data-a="open" data-k="${k}"><span class="pnum">${done?'✓':PARTS.indexOf(k)+1}</span><span class="grow"><b>${title}</b><small>${sub}</small></span><span class="chev">${open?'▴':'▾'}</span></button>${open?`<div class="pbody">${body}</div>`:''}</section>`}
@@ -117,7 +124,7 @@ function vToday(){const d=plan();if(K.open===undefined||K.open===null&&!d.c)K.op
  let h=pokeBar()+chalBar()+groupLine();
  if(d.c)h+=`<div class="card win"><b>🎉 ${X('أكملت درس اليوم!','You finished today!')}</b><p class="note">${X('عد غدًا للحفاظ على سلسلة الأيام. يمكنك اللعب أو المراجعة الآن.','Come back tomorrow to keep your streak. You can play or review now.')}</p><div class="row"><a class="btn" href="#play">${X('العب','Play')}</a><a class="btn ghost" href="#rank">${X('الترتيب','Rank')}</a></div></div>`;
  const topic=d.lv===0?SH.HG0[d.n].t:SH.TOPIC[d.lv][d.n];
- h+=`<div class="dayhd"><span class="daypill">${X('اليوم','Day')} <b dir="ltr">${d.n+1}/10</b></span><b>${esc(topic[0])}</b> <span class="en" dir="ltr">${esc(topic[1])}</span></div>`;
+ h+=`<div class="dayhd"><span class="daypill">${X('اليوم','Day')} <b dir="ltr">${d.n+1}/10</b></span><b>${M(topic[0],topic[1])}</b></div>`;
  h+=d.lv===0?today0(d):today1(d);
  if(S.cnt[d.lv]>=10&&d.lv>0)h+=`<p class="note center">${X('أنهيت المحتوى العشرة أيام؛ سنعيده للمراجعة حتى نضيف دروسًا جديدة قريبًا.','You finished all 10 days; lessons repeat for review until new ones arrive.')}</p>`;
  return h}
@@ -126,40 +133,41 @@ function today1(d){const L=d.lv,n=d.n,x=d.x,ws=todayWordIds(d).map(getW);
  // 1 단어
  x.w=x.w||{};const wDone=!!d.p.w;
  let b1=ws.map(w=>{const v=x.w[w.id];return `<div class="card word"><div class="wrow"><div class="grow">${KO(w.ko,'kbig')}${prOn()?prLine(w):''}</div>${sayB(w.ko)}${starBtn(w.id)}</div>
- <div class="mean">${esc(w.ar)} <span class="en" dir="ltr">${esc(w.en)}</span></div>
- <div class="ex"><div class="wrow">${KO(w.ex,'grow')}${sayB(w.ex,'sm')}</div><div class="exa">${esc(w.exa)}</div><div class="en" dir="ltr">${esc(w.exe)}</div></div>
+ <div class="mean">${M(w.ar,w.en)}</div>
+ <div class="ex"><div class="wrow">${KO(w.ex,'grow')}${sayB(w.ex,'sm')}</div><div class="exa">${M(w.exa,w.exe)}</div></div>
  <div class="row two"><button class="btn sm${v===1?' sel':' ghost'}" data-a="wk" data-id="${w.id}" data-v="1">${X('أعرفها','I knew it')}</button><button class="btn sm${v===0?' sel cor':' ghost'}" data-a="wk" data-id="${w.id}" data-v="0">${X('لم أعرفها','New to me')}</button></div></div>`}).join('');
  // 2 복습
  const rl=reviewList(d);let b2;
  if(!rl.length)b2=`<div class="card note">${X('لا توجد كلمات للمراجعة اليوم. ستظهر هنا كلمات الأيام السابقة حسب جدول التكرار (١، ٣، ٧، ١٤، ٣٠ يومًا).','Nothing to review yet. Past words come back on a 1·3·7·14·30-day schedule.')}</div>${d.p.r?'':`<button class="btn wide" data-a="rdone">${X('حسنًا','OK')}</button>`}`;
  else{const i=Math.min(x.ri|0,rl.length);if(i>=rl.length||d.p.r)b2=`<div class="card note">✓ ${X('راجعت','Reviewed')} ${rl.length} ${X('كلمات','words')}</div>`;
-  else{const w=getW(rl[i]);b2=`<p class="note"><span dir="ltr">${i+1}/${rl.length}</span></p><div class="card flash"><div class="wrow"><div class="grow">${KO(w.ko,'kbig')}</div>${sayB(w.ko)}${starBtn(w.id)}</div>${K.rv?`${prOn()?prLine(w):''}<div class="mean">${esc(w.ar)} <span class="en" dir="ltr">${esc(w.en)}</span></div><div class="row two"><button class="btn" data-a="rv" data-v="1">${X('عرفتها','Knew it')}</button><button class="btn cor" data-a="rv" data-v="0">${X('نسيتها','Forgot')}</button></div>`:`<button class="btn wide ghost" data-a="reveal">${X('اكشف المعنى','Show meaning')}</button>`}</div>`}}
+  else{const w=getW(rl[i]);b2=`<p class="note"><span dir="ltr">${i+1}/${rl.length}</span></p><div class="card flash"><div class="wrow"><div class="grow">${KO(w.ko,'kbig')}</div>${sayB(w.ko)}${starBtn(w.id)}</div>${K.rv?`${prOn()?prLine(w):''}<div class="mean">${M(w.ar,w.en)}</div><div class="row two"><button class="btn" data-a="rv" data-v="1">${X('عرفتها','Knew it')}</button><button class="btn cor" data-a="rv" data-v="0">${X('نسيتها','Forgot')}</button></div>`:`<button class="btn wide ghost" data-a="reveal">${X('اكشف المعنى','Show meaning')}</button>`}</div>`}}
  // 3 문장 + 받아쓰기
  const SL=SH.SL[L],ss=[0,1,2].map(j=>SL[(n*3+j)%SL.length]);
- let b3=ss.map(s=>`<div class="card sent"><div class="wrow">${KO(s[0],'grow ks')}${sayB(s[0])}</div>${prOn()&&s[3]?`<div class="pr" dir="ltr">${esc(s[3])}</div>`:''}<div class="mean">${esc(s[1])}</div><div class="en" dir="ltr">${esc(s[2])}</div></div>`).join('');
+ let b3=ss.map(s=>`<div class="card sent"><div class="wrow">${KO(s[0],'grow ks')}${sayB(s[0])}</div>${prOn()&&s[3]?`<div class="pr" dir="ltr">${esc(s[3])}</div>`:''}<div class="mean">${M(s[1],s[2])}</div></div>`).join('');
  const dict=n>0?SL[((n-1)*3+(n%3))%SL.length]:null;
  if(dict){x.dc=x.dc||{pick:[]};const ch=chipsSeeded(tok(dict[0]),hash(today()+'dc'));const built=x.dc.pick.map(i=>ch[i].t).join(' ');const ok=x.dc.ok;
   b3+=`<div class="card dict"><b>✍️ ${X('إملاء: جملة الأمس','Dictation: yesterday\'s sentence')}</b><p class="note">${X('استمع ثم رتّب الكلمات.','Listen, then put the words in order.')}</p><div class="row"><button class="btn ghost sm" data-a="say" data-t="${esc(dict[0])}">🔊 ${X('استمع','Listen')}</button><button class="btn ghost sm" data-a="say" data-t="${esc(dict[0])}" data-r=".6">🐢 ${X('ببطء','Slow')}</button></div>
   <div class="build" dir="ltr" lang="ko">${built?esc(built):'<span class="ph">…</span>'}</div>
-  ${ok?`<p class="ok">✓ ${X('صحيح!','Correct!')} — ${esc(dict[1])}</p>`:`<div class="chips" dir="ltr">${ch.map((c,i)=>`<button class="chip" data-a="dcp" data-i="${i}" ${x.dc.pick.includes(i)?'disabled':''} lang="ko">${esc(c.t)}</button>`).join('')}</div><div class="row"><button class="btn ghost sm" data-a="dcx">${X('مسح','Clear')}</button>${x.dc.bad?`<span class="no">${X('ليس بعد، حاول مرة أخرى','Not yet, try again')}</span>`:''}</div>`}</div>`}
+  ${ok?`<p class="ok">✓ ${X('صحيح!','Correct!')} — ${M(dict[1],dict[2])}</p>`:`<div class="chips" dir="ltr">${ch.map((c,i)=>`<button class="chip" data-a="dcp" data-i="${i}" ${x.dc.pick.includes(i)?'disabled':''} lang="ko">${esc(c.t)}</button>`).join('')}</div><div class="row"><button class="btn ghost sm" data-a="dcx">${X('مسح','Clear')}</button>${x.dc.bad?`<span class="no">${X('ليس بعد، حاول مرة أخرى','Not yet, try again')}</span>`:''}</div>`}</div>`}
  b3+=d.p.s?'':`<button class="btn wide" data-a="sdone" ${dict&&!x.dc.ok?'disabled':''}>${X('أكملت الجمل','Done with sentences')}</button>`;
  // 4 만들기
  const WL=SH.WL[L];x.k=x.k||[{},{},{}];
  let b4=[0,1,2].map(j=>{const it=WL[(n*3+j)%WL.length],st=x.k[j];st.pick=st.pick||[];const ch=chipsSeeded(tok(it[1]).concat(it[2]||[]),hash(today()+'k'+j));const built=st.pick.map(i=>ch[i].t).join(' ');
-  return `<div class="card bld"><div class="q">${esc(it[0])}</div><div class="en" dir="ltr">${esc(it[4])}</div><div class="build" dir="ltr" lang="ko">${built?esc(built):'<span class="ph">…</span>'}</div>
+  return `<div class="card bld"><div class="q">${M(it[0],it[4])}</div><div class="build" dir="ltr" lang="ko">${built?esc(built):'<span class="ph">…</span>'}</div>
   ${st.res!=null?`<p class="${st.res?'ok':'no'}">${st.res?'✓ '+X('ممتاز!','Great!'):'✗ '+X('الجواب:','Answer:')} ${KO(it[1])} ${sayB(it[1],'sm')}</p>`:`<div class="chips" dir="ltr">${ch.map((c,i)=>`<button class="chip" data-a="kp" data-j="${j}" data-i="${i}" ${st.pick.includes(i)?'disabled':''} lang="ko">${esc(c.t)}</button>`).join('')}</div><div class="row"><button class="btn ghost sm" data-a="kx" data-j="${j}">${X('مسح','Clear')}</button><button class="btn sm" data-a="kc" data-j="${j}" ${st.pick.length?'':'disabled'}>${X('تحقّق','Check')}</button></div>`}</div>`}).join('');
  // 5 대화
  const D=SH.DL[L][n%SH.DL[L].length];x.q=x.q||[null,null];
- let b5=`<div class="card dlg"><div class="wrow"><b class="grow">${KO(D.k)} · ${esc(D.t)}</b><button class="btn ghost sm" data-a="playall">▶ ${X('استمع للكل','Play all')}</button></div><p class="note">${X('اضغط على الكلمات المسطّرة لترى معناها.','Tap underlined words to see their meaning.')}</p>
- ${D.lines.map((l,li)=>`<div class="line"><div class="wrow"><span class="spk" dir="ltr" lang="ko">${esc(l.s)}</span><div class="grow" dir="ltr" lang="ko">${glossLine(l.ko,D,li)}</div>${sayB(l.ko,'sm')}</div><div class="mean">${esc(l.ar)}</div><div class="en" dir="ltr">${esc(l.en)}</div></div>`).join('')}</div>
- ${D.q.map((q,qi)=>{const p=x.q[qi];return `<div class="card aq"><b>${qi+1}. ${esc(q.q)}</b> <span class="en" dir="ltr">${esc(q.qe)}</span><div class="opts">${q.o.map((o,oi)=>`<button class="opt${p!=null?(oi===q.a?' r':oi===p?' w':''):''}" data-a="aq" data-q="${qi}" data-o="${oi}" ${p!=null?'disabled':''}>${esc(o)}</button>`).join('')}</div>${p!=null?`<p class="note">${p===q.a?'✓ ':'✗ '}${esc(q.e)}</p>`:''}</div>`}).join('')}`;
+ let b5=`<div class="card dlg"><div class="wrow"><b class="grow">${KO(D.k)} · ${M(D.t,SH.TOPIC[L][n%10][1])}</b><button class="btn ghost sm" data-a="playall">▶ ${X('استمع للكل','Play all')}</button></div><p class="note">${X('اضغط على الكلمات المسطّرة لترى معناها.','Tap underlined words to see their meaning.')}</p>
+ ${D.lines.map((l,li)=>`<div class="line"><div class="wrow"><span class="spk" dir="ltr" lang="ko">${esc(l.s)}</span><div class="grow" dir="ltr" lang="ko">${glossLine(l.ko,D,li)}</div>${sayB(l.ko,'sm')}</div><div class="mean">${M(l.ar,l.en)}</div></div>`).join('')}</div>
+ ${D.q.map((q,qi)=>{const p=x.q[qi];return `<div class="card aq"><b>${qi+1}. ${M(q.q,q.qe)}</b><div class="opts">${q.o.map((o,oi)=>`<button class="opt${p!=null?(oi===q.a?' r':oi===p?' w':''):''}" data-a="aq" data-q="${qi}" data-o="${oi}" ${p!=null?'disabled':''}>${M(o,QE(L,n,qi).o[oi])}</button>`).join('')}</div>${p!=null?`<p class="note">${p===q.a?'✓ ':'✗ '}${M(q.e,QE(L,n,qi).e)}</p>`:''}</div>`}).join('')}`;
  const wsub=`<span dir="ltr">${Object.keys(x.w).length}/5</span>`,ksub=`<span dir="ltr">${x.k.filter(s=>s.res!=null).length}/3</span>`;
  return sec('w',X('كلمات اليوم','Today\'s words'),wsub,b1,d.p.w)+sec('r',X('مراجعة','Review'),rl.length?`<span dir="ltr">${Math.min(x.ri|0,rl.length)}/${rl.length}</span>`:'—',b2,d.p.r)+sec('s',X('جمل + إملاء','Sentences + dictation'),'3',b3,d.p.s)+sec('k',X('ركّب الجملة بالكورية','Build it in Korean'),ksub,b4,d.p.k)+sec('a',X('حوار قصير','Short dialogue'),esc(D.k),b5,d.p.a)}
+function QE(L,n,qi){const d=SH.DLE&&SH.DLE[L]&&SH.DLE[L][n%10];return (d&&d[qi])||{o:[],e:''}}
 function glossLine(ko,D,li){return ko.split(/(\s+)/).map((t,ti)=>{const k=t.replace(/[.,!?~…]/g,'');if(D.g[k])return `<button class="gl" data-a="gl" data-k="${esc(k)}" data-li="${li}">${esc(t)}</button>`;return esc(t)}).join('')}
 
 function today0(d){const n=d.n,x=d.x,day=SH.HG0[n],R=rng(hash(today()+'h0'));
  // 1 새 글자
- let b1=day.letters.map(l=>`<div class="card letter"><div class="wrow"><div class="lbig" dir="ltr" lang="ko">${esc(l.c)}</div><div class="grow"><div class="pr"><b dir="ltr">${esc(l.rom)}</b> · ${esc(l.ar)}</div><div class="tip">💡 ${esc(l.tip[0])}</div><div class="en" dir="ltr">${esc(l.tip[1])}</div></div>${sayB(letterSay(l.c))}</div></div>`).join('')+(d.p.w?'':`<button class="btn wide" data-a="h1done">${X('تعلّمت الحروف ✓','I learned them ✓')}</button>`);
+ let b1=day.letters.map(l=>`<div class="card letter"><div class="wrow"><div class="lbig" dir="ltr" lang="ko">${esc(l.c)}</div><div class="grow"><div class="pr"><b dir="ltr">${esc(l.rom)}</b>${LG()==='en'?'':' · '+esc(l.ar)}</div><div class="tip">💡 ${M(l.tip[0],l.tip[1])}</div></div>${sayB(letterSay(l.c))}</div></div>`).join('')+(d.p.w?'':`<button class="btn wide" data-a="h1done">${X('تعلّمت الحروف ✓','I learned them ✓')}</button>`);
  // 2 듣고 고르기
  if(!x.lq){const singles=day.letters.map(l=>l.c).filter(c=>c.length===1);const syls=[];
   singles.forEach(c=>{if(JUNG.includes(c))syls.push(com('ㅇ',c));else if(CHO.includes(c))syls.push(com(c,['ㅏ','ㅗ','ㅣ','ㅜ'][Math.floor(R()*4)]))});
@@ -177,18 +185,18 @@ function today0(d){const n=d.n,x=d.x,day=SH.HG0[n],R=rng(hash(today()+'h0'));
   <div class="card center"><div class="target">${esc(sylRom(q.s))}</div>${sayB(q.s)}<div class="build big" dir="ltr" lang="ko">${built||'<span class="ph">?</span>'}</div></div>
   <div class="chips jamo" dir="ltr">${ch.map((c,i)=>`<button class="chip" data-a="bp" data-i="${i}" lang="ko">${esc(c)}</button>`).join('')}</div><div class="row"><button class="btn ghost sm" data-a="bx">${X('مسح','Clear')}</button>${K.bfb||''}</div>`}
  // 4 단어 읽기
- x.kr=x.kr||[];let b4=`<p class="note">${X('حاول قراءة الكلمة بنفسك أولًا، ثم اكشف النطق.','Try reading it yourself first, then reveal.')}</p>`+day.words.map((w,j)=>{const id='0-'+(n*5+j),open=x.kr.includes(j);return `<div class="card word"><div class="wrow"><div class="grow">${KO(w[0],'kbig')}</div>${open?sayB(w[0])+starBtn(id):''}</div>${open?`<div class="pr"><span>${esc(w[2])}</span> · <span dir="ltr">${esc(w[1])}</span></div><div class="mean">${esc(w[3])} <span class="en" dir="ltr">${esc(w[4])}</span></div>`:`<button class="btn ghost sm" data-a="kr" data-j="${j}">${X('اكشف','Reveal')}</button>`}</div>`}).join('');
+ x.kr=x.kr||[];let b4=`<p class="note">${X('حاول قراءة الكلمة بنفسك أولًا، ثم اكشف النطق.','Try reading it yourself first, then reveal.')}</p>`+day.words.map((w,j)=>{const id='0-'+(n*5+j),open=x.kr.includes(j);return `<div class="card word"><div class="wrow"><div class="grow">${KO(w[0],'kbig')}</div>${open?sayB(w[0])+starBtn(id):''}</div>${open?`<div class="pr">${LG()==='en'?'':`<span>${esc(w[2])}</span> · `}<span dir="ltr">${esc(w[1])}</span></div><div class="mean">${M(w[3],w[4])}</div>`:`<button class="btn ghost sm" data-a="kr" data-j="${j}">${X('اكشف','Reveal')}</button>`}</div>`}).join('');
  // 5 복습
  if(!x.rq){const prev=HGW.filter(w=>w.day<n),src=prev.length>=4?prev:HGW.filter(w=>w.day<=n);const pick=shuf(src,R).slice(0,6);
   x.rq=pick.map((w,i)=>{const kind=i%2;const others=shuf(src.filter(o=>o.id!==w.id),R).slice(0,3);const o=shuf([w].concat(others),R);return{id:w.id,kind,o:o.map(z=>z.id),a:o.indexOf(w),p:null}})}
  const ri=x.rq.findIndex(q=>q.p==null);let b5;
  if(ri<0)b5=`<div class="card note">✓ <span dir="ltr">${x.rq.filter(q=>q.p===q.a).length}/${x.rq.length}</span> ${X('صحيحة','correct')}</div>`;
- else{const q=x.rq[ri],w=getW(q.id);b5=`<p class="note"><span dir="ltr">${ri+1}/${x.rq.length}</span></p><div class="card center">${q.kind?`<button class="btn big-say" data-a="say" data-t="${esc(w.ko)}">🔊</button><p class="note">${X('أي كلمة سمعت؟','Which word did you hear?')}</p>`:`${KO(w.ko,'kbig')}<p class="note">${X('ما معنى هذه الكلمة؟','What does it mean?')}</p>`}</div><div class="opts">${q.o.map((id,oi)=>{const o=getW(id);return `<button class="opt${q.kind?' kopt':''}" data-a="rq" data-o="${oi}" ${q.kind?'lang="ko"':''}>${esc(q.kind?o.ko:o.ar)}</button>`}).join('')}</div>${K.rqfb||''}`}
+ else{const q=x.rq[ri],w=getW(q.id);b5=`<p class="note"><span dir="ltr">${ri+1}/${x.rq.length}</span></p><div class="card center">${q.kind?`<button class="btn big-say" data-a="say" data-t="${esc(w.ko)}">🔊</button><p class="note">${X('أي كلمة سمعت؟','Which word did you hear?')}</p>`:`${KO(w.ko,'kbig')}<p class="note">${X('ما معنى هذه الكلمة؟','What does it mean?')}</p>`}</div><div class="opts">${q.o.map((id,oi)=>{const o=getW(id);return `<button class="opt${q.kind?' kopt':''}" data-a="rq" data-o="${oi}" ${q.kind?'lang="ko"':''}>${esc(q.kind?o.ko:prim(o.ar,o.en))}</button>`}).join('')}</div>${K.rqfb||''}`}
  lsSet(LS,S);
  return sec('w',X('حروف جديدة','New letters'),day.letters.map(l=>l.c).join(' '),b1,d.p.w)+sec('r',X('استمع واختر','Listen & pick'),`<span dir="ltr">${x.lq.filter(q=>q.p!=null).length}/${x.lq.length}</span>`,b2,d.p.r)+sec('s',X('ركّب المقطع','Build a syllable'),`<span dir="ltr">${x.bq.filter(q=>q.ok).length}/${x.bq.length}</span>`,b3,d.p.s)+sec('k',X('اقرأ الكلمات','Read words'),`<span dir="ltr">${x.kr.length}/5</span>`,b4,d.p.k)+sec('a',X('مراجعة','Review quiz'),`<span dir="ltr">${x.rq.filter(q=>q.p!=null).length}/${x.rq.length}</span>`,b5,d.p.a)}
 const RC=['g','kk','n','d','tt','r','m','b','pp','s','ss','','j','jj','ch','k','t','p','h'],RV=['a','ae','ya','yae','eo','e','yeo','ye','o','wa','wae','oe','yo','u','wo','we','wi','yu','eu','ui','i'],RF=['','k','k','k','n','n','n','t','l','k','m','l','l','l','p','l','m','p','p','t','t','ng','t','t','k','t','p','t'];
 const AC=['ك','كّ','ن','د','تّ','ر','م','ب','بّ','س','سّ','','ج','جّ','تش','كْه','تْه','پ','هـ'],AV=['ا','ي','يا','يي','و','ي','يو','يي','و','وا','وي','وي','يو','و','وو','وي','وي','يو','ُ','أي','ي'],AF=['','ك','ك','ك','ن','ن','ن','ت','ل','ك','م','ل','ل','ل','ب','ل','م','ب','ب','ت','ت','نغ','ت','ت','ك','ت','ب','ت'];
-function sylRom(s){if(!isSyl(s))return s;const k=s.charCodeAt(0)-0xAC00,i=Math.floor(k/588),j=Math.floor(k%588/28),f=k%28;const ar=(i===11?'أ':AC[i])+AV[j]+AF[f];return ar+' · '+RC[i]+RV[j]+RF[f]}
+function sylRom(s){if(!isSyl(s))return s;const k=s.charCodeAt(0)-0xAC00,i=Math.floor(k/588),j=Math.floor(k%588/28),f=k%28;const ar=(i===11?'أ':AC[i])+AV[j]+AF[f],ro=RC[i]+RV[j]+RF[f];return LG()==='en'?ro:ar+' · '+ro}
 function jamoChips(s,n){const need=dec(s).filter(Boolean),R=rng(hash(s+today()));const pool=new Set(need);
  const extra=shuf(CHO.split('').concat(JUNG.split('').slice(0,21)),R);for(const c of extra){if(pool.size>=need.length+4)break;if(!pool.has(c))pool.add(c)}return shuf([...pool],R)}
 function buildPrev(arr){if(!arr.length)return'';const[a,b,c]=arr;if(arr.length===1)return esc(a);const s=com(a,b,c||'');return s?esc(s):esc(arr.join(''))}
@@ -198,14 +206,14 @@ function vWords(){const all=Object.entries(S.srs).map(([id,v])=>({id,v,w:getW(id
  const st=Object.keys(S.star).map(id=>({id,w:getW(id),v:S.srs[id]||{}})).filter(x=>x.w),gw=Object.entries(S.gw||{}).map(([id,v])=>({id,w:getW(id),v})).filter(x=>x.w).sort((a,b)=>b.v.n-a.v.n);
  const L=K.wf==='star'?st:K.wf==='gw'?gw:all;
  let h=`<section><h2>${X('كلماتي','My words')}</h2><p class="sub">${X('كل كلمة تعلّمتها تعود للمراجعة تلقائيًا. النجمة = كلمات صعبة أريد مراجعتها أكثر.','Every word you learn comes back for review. Star = hard words to review more.')}</p>
- <div class="seg3">${[['all','الكل','All',all.length],['star','⭐ النجوم','Starred',st.length],['gw','❌ أخطاء الألعاب','Game mistakes',gw.length]].map(([k,a,e,c])=>`<button class="${K.wf===k?'on':''}" data-a="wf" data-k="${k}">${a} <span dir="ltr">${c}</span></button>`).join('')}</div>`;
+ <div class="seg3">${[['all','الكل','All',all.length],['star','⭐ النجوم','⭐ Starred',st.length],['gw','❌ أخطاء الألعاب','❌ Game mistakes',gw.length]].map(([k,a,e,c])=>`<button class="${K.wf===k?'on':''}" data-a="wf" data-k="${k}">${prim(a,e)} <span dir="ltr">${c}</span></button>`).join('')}</div>`;
  if(!L.length)h+=`<div class="card note">${K.wf==='star'?X('اضغط ⭐ على أي كلمة لإضافتها هنا.','Tap ⭐ on any word to add it here.'):K.wf==='gw'?X('الكلمات التي تخطئ فيها في الألعاب تظهر هنا.','Words you miss in games show up here.'):X('ابدأ درس اليوم وستظهر كلماتك هنا.','Start today\'s lesson and your words appear here.')}</div>`;
- h+=L.map(({id,w,v})=>{const op=K.wopen===id;return `<div class="card wl${op?' op':''}"><div class="wrow"><button class="grow wlb" data-a="wopen" data-id="${esc(id)}">${KO(w.ko,'kmid')} <span class="mean">${esc(w.ar)}</span>${K.wf==='gw'?` <span class="bdg">×${v.n}</span>`:''}</button>${sayB(w.ko,'sm')}${starBtn(id)}</div>${op?`${w.rom?prLine(w):''}<div class="en" dir="ltr">${esc(w.en)}</div>${w.ex?`<div class="ex"><div class="wrow">${KO(w.ex,'grow')}${sayB(w.ex,'sm')}</div><div class="exa">${esc(w.exa)}</div></div>`:''}${v.due?`<p class="note">${X('المراجعة القادمة','Next review')}: <span dir="ltr">${v.due}</span></p>`:''}`:''}</div>`}).join('')+`</section>`;
+ h+=L.map(({id,w,v})=>{const op=K.wopen===id;return `<div class="card wl${op?' op':''}"><div class="wrow"><button class="grow wlb" data-a="wopen" data-id="${esc(id)}">${KO(w.ko,'kmid')} <span class="mean">${M(w.ar,w.en)}</span>${K.wf==='gw'?` <span class="bdg">×${v.n}</span>`:''}</button>${sayB(w.ko,'sm')}${starBtn(id)}</div>${op?`${w.rom?prLine(w):''}${w.ex?`<div class="ex"><div class="wrow">${KO(w.ex,'grow')}${sayB(w.ex,'sm')}</div><div class="exa">${M(w.exa,w.exe)}</div></div>`:''}${v.due?`<p class="note">${X('المراجعة القادمة','Next review')}: <span dir="ltr">${v.due}</span></p>`:''}`:''}</div>`}).join('')+`</section>`;
  return h}
 
 /* ---------- 퀴즈 (테스트·도전장) ---------- */
 function mkQs(ids,seed,n=10){const R=rng(seed),src=shuf(ids,R).slice(0,n);return src.map((id,i)=>mkQ(id,i%2,R)).filter(Boolean)}
-function mkQ(id,dir,R){const w=getW(id);if(!w)return null;const P=pool(w.lv).map(getW).filter(o=>o&&o.id!==w.id&&o.ar!==w.ar&&o.ko!==w.ko);const others=shuf(P,R).slice(0,3);const o=shuf([w].concat(others),R);return{id,dir,o:o.map(z=>dir?z.ko:z.ar),a:o.indexOf(w),q:dir?w.ar:w.ko}}
+function mkQ(id,dir,R){const w=getW(id);if(!w)return null;const P=pool(w.lv).map(getW).filter(o=>o&&o.id!==w.id&&o.ar!==w.ar&&o.ko!==w.ko);const others=shuf(P,R).slice(0,3);const o=shuf([w].concat(others),R);return{id,dir,o:o.map(z=>dir?z.ko:prim(z.ar,z.en)),a:o.indexOf(w),q:dir?prim(w.ar,w.en):w.ko}}
 function startQuiz(kind,qs,extra){T=Object.assign({kind,qs,i:0,pick:null,score:0,done:false,miss:[]},extra||{});render()}
 function vQuiz(){const q=T.qs[T.i],p=T.pick;return `<section class="quiz"><div class="wrow"><button class="ib" data-a="qquit" aria-label="خروج">✕</button><b class="grow">${T.title||''}</b><span class="note" dir="ltr">${T.i+1}/${T.qs.length}</span></div>
  <div class="qbar"><i style="width:${T.i/T.qs.length*100}%"></i></div><div class="card center qcard">${q.dir?`<div class="qtext">${esc(q.q)}</div><p class="note">${X('اختر بالكورية','Pick the Korean')}</p>`:`${KO(q.q,'kbig')} ${sayB(q.q)}<p class="note">${X('ما المعنى؟','What does it mean?')}</p>`}</div>
@@ -214,7 +222,7 @@ function vQuiz(){const q=T.qs[T.i],p=T.pick;return `<section class="quiz"><div c
 function vResult(){const tot=T.qs.length,sc=T.score;let h=`<section class="center"><div class="gico">${sc/tot>=.8?'🏆':sc/tot>=.5?'👍':'💪'}</div><h2 class="cen"><span dir="ltr">${sc}/${tot}</span></h2><p class="sub">${T.title||''}</p>`;
  if(T.kind==='chmake')h+=T.cid?`<div class="card"><b>⚔️ ${X('تم إنشاء التحدي!','Challenge created!')}</b><p class="note">${X('أرسل الرابط لأصدقائك. من يحصل على نتيجة أعلى؟','Send the link to friends. Who scores higher?')}</p><button class="btn wide" data-a="chshare" data-id="${T.cid}">${X('أرسل التحدي','Send challenge')}</button></div>`:`<p class="note">${X('جارٍ إنشاء التحدي…','Creating challenge…')}</p>`;
  if(T.kind==='chal'&&T.cid)h+=chalBoard(T.cid);
- if(T.miss.length)h+=`<div class="card left"><b>📝 ${X('راجع هذه الكلمات','Review these')}</b>${T.miss.map(id=>{const w=getW(id);return w?`<div class="wrow">${KO(w.ko,'grow')}<span class="mean">${esc(w.ar)}</span>${starBtn(id)}</div>`:''}).join('')}</div>`;
+ if(T.miss.length)h+=`<div class="card left"><b>📝 ${X('راجع هذه الكلمات','Review these')}</b>${T.miss.map(id=>{const w=getW(id);return w?`<div class="wrow">${KO(w.ko,'grow')}<span class="mean">${M(w.ar,w.en)}</span>${starBtn(id)}</div>`:''}).join('')}</div>`;
  return h+`<button class="btn wide ghost" data-a="qquit">${X('رجوع','Back')}</button></section>`}
 function testIds(){return Object.keys(S.srs).filter(id=>getW(id)&&id[0]!=='g')}
 function vTest(){if(T&&['week','star'].includes(T.kind))return T.done?vResult():vQuiz();const ids=testIds(),st=Object.keys(S.star).filter(getW);
@@ -231,10 +239,10 @@ function gDraw(){const c=G.cur;$('#app').innerHTML=`<div class="game"><div class
  <div class="wrap"><div class="qbar"><i id="gbar" style="width:100%"></i></div><div class="card center qcard">${c.dir?`<div class="qtext">${esc(c.q)}</div>`:KO(c.q,'kbig')}</div><div class="opts">${c.o.map((o,j)=>`<button class="opt${c.dir?' kopt':''}" data-a="gans" data-o="${j}" ${c.dir?'lang="ko"':''}>${esc(o)}</button>`).join('')}</div><div class="gfx">${G.fx}${G.combo>2?` <span class="combo">🔥×${G.combo}</span>`:''}</div></div></div>`}
 function gTick(now){if(!G||!G.on)return;const left=Math.max(0,G.dur-(now-G.t0));const t=$('#gtime'),b=$('#gbar');if(t)t.textContent=Math.ceil(left/1000);if(b)b.style.width=(left/G.dur*100)+'%';if(left<=0)return gFinish();G.raf=requestAnimationFrame(gTick)}
 function gMiss(id){S.gw=S.gw||{};const o=S.gw[id]||{n:0};o.n++;o.at=today();S.gw[id]=o}
-function gAnswer(o){if(!G||!G.on)return;const c=G.cur,w=getW(c.id);G.n++;if(o===c.a){G.combo++;G.ok++;const pts=10+Math.min(G.combo,10)*2;G.score+=pts;G.fx=`<span class="ok">+${pts}</span>`}else{G.combo=0;G.fx=`<span class="no">✗ ${KO(w.ko)} = ${esc(w.ar)}</span>`;gMiss(c.id);G.miss.push(c.id)}gNext()}
+function gAnswer(o){if(!G||!G.on)return;const c=G.cur,w=getW(c.id);G.n++;if(o===c.a){G.combo++;G.ok++;const pts=10+Math.min(G.combo,10)*2;G.score+=pts;G.fx=`<span class="ok">+${pts}</span>`}else{G.combo=0;G.fx=`<span class="no">✗ ${KO(w.ko)} = ${M(w.ar,w.en)}</span>`;gMiss(c.id);G.miss.push(c.id)}gNext()}
 function gFinish(){G.on=0;cancelAnimationFrame(G.raf);const wk=weekStart(today());if(S.gb.wk!==wk)S.gb={wk,best:0};const nb=G.score>S.gb.best;if(nb)S.gb.best=G.score;save();pushBoard();
  const ms=[...new Set(G.miss)];$('#app').innerHTML=`<div class="game"><div class="wrap center" style="padding-top:40px"><div class="gico">${nb?'🏆':'⚡'}</div><h2 class="cen" dir="ltr">${G.score}</h2><p class="sub">${nb?X('رقم قياسي جديد هذا الأسبوع!','New best this week!'):X('أفضل نتيجة هذا الأسبوع','Best this week')+': '+S.gb.best}</p><p class="note">${X('صحيحة','Correct')}: <span dir="ltr">${G.ok}/${G.n}</span></p>
- ${ms.length?`<div class="card left"><b>❌ ${X('أخطاء (محفوظة في «كلماتي»)','Mistakes (saved in My words)')}</b>${ms.map(id=>{const w=getW(id);return `<div class="wrow">${KO(w.ko,'grow')}<span class="mean">${esc(w.ar)}</span></div>`}).join('')}</div>`:''}
+ ${ms.length?`<div class="card left"><b>❌ ${X('أخطاء (محفوظة في «كلماتي»)','Mistakes (saved in My words)')}</b>${ms.map(id=>{const w=getW(id);return `<div class="wrow">${KO(w.ko,'grow')}<span class="mean">${M(w.ar,w.en)}</span></div>`}).join('')}</div>`:''}
  <div class="row two"><button class="btn" data-a="gstart">${X('مرة أخرى','Play again')}</button><button class="btn ghost" data-a="gquit">${X('رجوع','Back')}</button></div></div></div>`;G=null}
 
 /* ---------- 서버 (Firebase) ---------- */
@@ -249,7 +257,7 @@ async function findCode(raw){const code=normCode(raw);if(code.length!==10){toast
  try{const s=await FB.fs.getDoc(FB.fs.doc(FB.db,'accounts',code));if(!s.exists()){toast(X('لم نجد هذا الرمز','Code not found'));return}const r=s.data();K.pend={code,pid:String(r.pid||''),state:r.state||{}};render()}catch(e){toast(X('حدث خطأ، حاول لاحقًا','Error, try later'))}}
 async function useCode(){const p=K.pend;if(!p||!FB||!p.pid)return;const{fs,db,uid}=FB;try{await fs.setDoc(fs.doc(db,'links',uid),{pid:p.pid,code:p.code});FB.pid=p.pid;S=Object.assign(blank(),p.state);S.code=p.code;lsSet(LS,S);K.pend=null;NET.board=null;NET.groups={};toast(X('تم ربط الحساب','Account restored')+' — '+esc(S.nick));loadGroups();location.hash='#today';render()}catch(e){toast(X('لم نتمكن من ربط الحساب','Could not restore'))}}
 function myEntry(){const d=S.days[today()];return{n:S.nick.slice(0,12),l:S.level|0,s:streak(),w:weekPts(),td:today(),tp:d?Object.keys(d.p||{}).length:0,g:S.gb.wk===weekStart(today())?S.gb.best|0:0,t:totalDays()}}
-let pushT=null;function pushBoard(){if(!FB||!S.nick||S.level<0)return;clearTimeout(pushT);pushT=setTimeout(()=>{const{fs,db}=FB,e=myEntry();if(NET.board)NET.board[FB.pid]=e;fs.setDoc(fs.doc(db,'boards',weekStart(today())),{[FB.pid]:e},{merge:true}).catch(err=>console.warn('board',err))},800)}
+let pushT=null;function pushBoard(){if(!FB||!S.nick||S.level<0)return;clearTimeout(pushT);pushT=setTimeout(()=>{const{fs,db}=FB,e=myEntry();if(NET.board)NET.board[FB.pid]=e;fs.setDoc(fs.doc(db,'boards',weekStart(today())),{[FB.pid]:e},{merge:true}).catch(err=>console.warn('board',err));const dd=S.days[today()];fs.setDoc(fs.doc(db,'stats',today()),{[FB.pid]:{n:e.n,l:e.l,g:S.lang||'',tp:e.tp,c:dd&&dd.c?1:0,f:S.start||today(),s:e.s}},{merge:true}).catch(()=>{})},800)}
 async function loadBoard(force){if(!FB||NET.bBusy)return;if(!force&&NET.board&&Date.now()-NET.boardAt<60000)return;NET.bBusy=1;try{const sn=await FB.fs.getDoc(FB.fs.doc(FB.db,'boards',weekStart(today())));NET.board=sn.exists()?sn.data():{}}catch(e){NET.board=NET.board||{}}
  if(S.nick&&S.level>=0)NET.board[FB.pid]=myEntry();NET.boardAt=Date.now();NET.bBusy=0;if(['#rank','#today','','#'].includes(location.hash||'#today'))render()}
 async function loadLeague(force){if(!FB||NET.lBusy)return;if(!force&&NET.league&&Date.now()-NET.leagueAt<60000)return;NET.lBusy=1;try{const sn=await FB.fs.getDoc(FB.fs.doc(FB.db,'leagues',weekStart(today())));NET.league=sn.exists()?sn.data():{}}catch(e){NET.league=NET.league||{}}NET.leagueAt=Date.now();NET.lBusy=0;if(location.hash==='#rank')render()}
@@ -308,8 +316,8 @@ function rPlayers(){if(!RM)return[];return Object.entries(RM.ps).filter(([,p])=>
 function rLeave(){if(RM&&FB){const{fs,db}=FB;if(RM.room&&RM.room.host===FB.pid)fs.updateDoc(fs.doc(db,'rooms',RM.id),{st:'end'}).catch(()=>{});fs.setDoc(fs.doc(db,'rooms',RM.id,'p',FB.pid),{left:1},{merge:true}).catch(()=>{})}rStop();render()}
 async function rStart(){if(!RM||!RM.room||RM.room.host!==FB.pid)return;if(rPlayers().length<2){toast(X('يلزم لاعبان على الأقل','Need at least 2 players'));return}try{await FB.fs.updateDoc(FB.fs.doc(FB.db,'rooms',RM.id),{st:'play',seed:Math.floor(Math.random()*1e9),rd:(RM.room.rd|0)+1,hb:Date.now()})}catch(e){toast(X('حدث خطأ','Error'))}}
 function rAgain(){if(!RM||!RM.room||RM.room.host!==FB.pid)return;TP=null;FB.fs.updateDoc(FB.fs.doc(FB.db,'rooms',RM.id),{st:'wait',hb:Date.now()}).catch(()=>{});render()}
-const QP=[['안녕하세요! 👋','مرحبًا!','Hello!'],['반가워요! 😊','سعيد بلقائك!','Nice to meet you!'],['빨리 시작해요! ⏰','هيا نبدأ بسرعة!','Let\'s start!'],['잠깐만요! ✋','لحظة من فضلك!','Wait a sec!'],['준비됐어요! 👍','أنا جاهز!','I\'m ready!'],['화이팅! 🔥','بالتوفيق! (فايتينغ)','Fighting!'],['와, 대박! 😮','واو، رائع!','Wow, awesome!'],['ㅋㅋㅋ 😂','هههه','LOL'],['아깝다! 😭','يا خسارة!','So close!'],['잘했어요! 👏','أحسنت!','Well done!'],['한 판 더! 🔁','جولة أخرى!','One more round!'],['GG! 고마워요 🙏','لعبة جيدة! شكرًا','GG! Thanks'],['또 만나요! 👋','إلى اللقاء!','See you again!']];
-function chatList(){const L=((RM&&RM.msgs)||[]).filter(m=>QP[m.k]);return L.length?L.map(m=>{const q=QP[m.k];return `<div class="msg${FB&&m.p===FB.pid?' me':''}"><b>${esc(m.n)}</b> <span lang="ko" dir="ltr">${esc(q[0])}</span> <small class="mq">${esc(q[1])}</small></div>`}).join(''):`<p class="note">${X('اضغط عبارة لترسلها 👋','Tap a phrase to send it 👋')}</p>`}
+const QP=[['안녕하세요! 👋','مرحبًا!','Hello!'],['빨리 시작해요! ⏰','هيا نبدأ بسرعة!','Let\'s start soon!'],['잠깐만요! ✋','لحظة من فضلك!','Wait a sec!'],['준비됐어요! 👍','أنا جاهز!','I\'m ready!'],['시작할까? 🙋','هل نبدأ؟','Shall we start?'],['좀 더 기다릴까? ⏳','هل ننتظر قليلًا؟','Wait a bit more?'],['와, 대박! 😮','واو، رائع!','Wow, awesome!'],['ㅋㅋㅋ 😂','هههه','LOL'],['아깝다! 😭','يا خسارة!','So close!'],['한 판 더! 🔁','جولة أخرى!','One more round!'],['또 만나요! 👋','إلى اللقاء!','See you again!']];
+function chatList(){const L=((RM&&RM.msgs)||[]).filter(m=>QP[m.k]);return L.length?L.map(m=>{const q=QP[m.k];return `<div class="msg${FB&&m.p===FB.pid?' me':''}"><b>${esc(m.n)}</b> <span lang="ko" dir="ltr">${esc(q[0])}</span> <small class="mq">${esc(prim(q[1],q[2]))}</small></div>`}).join(''):`<p class="note">${X('اضغط عبارة لترسلها 👋','Tap a phrase to send it 👋')}</p>`}
 function rSend(k){k=+k;if(!QP[k]||!RM||!FB)return;if(K.tlast&&Date.now()-K.tlast<1500){toast(X('انتظر قليلًا','Wait a moment'));return}K.tlast=Date.now();FB.fs.addDoc(FB.fs.collection(FB.db,'rooms',RM.id,'m'),{p:FB.pid,n:S.nick.slice(0,12),k,at:Date.now()}).catch(()=>toast(X('لم تُرسل الرسالة','Message not sent')))}
 function rInvite(){if(!RM)return;share(APP_EN,`👥 ${S.nick}: ${X('تعال نلعب مسابقة الكلمات الكورية الآن!','Come play a Korean word battle now!')}`.replace(/<[^>]+>/g,''),baseUrl()+'?r='+RM.id)}
 function vRoom(){const r=RM.room;if(!r)return `<section><p class="note">…</p><button class="btn ghost wide" data-a="rleave">${X('خروج','Leave')}</button></section>`;const L=rPlayers(),host=r.host===FB.pid;
@@ -317,7 +325,7 @@ function vRoom(){const r=RM.room;if(!r)return `<section><p class="note">…</p><
  <div class="card">${L.map(p=>`<div class="wrow"><span class="grow">${esc(p.n)}${p.id===FB.pid?' ('+X('أنا','me')+')':''}</span>${p.id===r.host?`<span class="bdg ok">${X('المضيف','host')}</span>`:''}</div>`).join('')}</div>
  <div class="card note">${X(`${QN} كلمة، ${QD/1000} ثوانٍ لكل كلمة. الإجابة الصحيحة الأسرع = نقاط أكثر. المراكز ١·٢·٣ تحصل على ٥·٣·١ نقاط في دوري الأسبوع.`,`${QN} words, ${QD/1000}s each. Faster correct = more points. Top 3 get 5·3·1 league points.`)}</div>
  <div class="row two"><button class="btn ghost" data-a="rinv">${X('ادعُ أصدقاءك','Invite')}</button>${host?`<button class="btn" data-a="rstart" ${L.length<2?'disabled':''}>${L.length<2?X('بانتظار لاعب آخر','Waiting for players'):X('ابدأ','Start')}</button>`:`<span class="note center">${X('بانتظار المضيف…','Waiting for host…')}</span>`}</div>
- <div class="card tchat"><b>💬 ${X('دردشة الانتظار','Lobby chat')}</b><div class="tmsgs" id="tmsgs">${chatList()}</div><div class="quick">${QP.map((q,i)=>`<button class="qp" data-a="rqk" data-k="${i}"><span lang="ko" dir="ltr">${esc(q[0])}</span><small>${esc(q[1])}</small></button>`).join('')}</div><p class="note">${X('للأمان، الدردشة بعبارات جاهزة فقط — وهي تدريب على الكورية أيضًا!','For safety, chat uses ready-made phrases only — Korean practice too!')}</p></div>
+ <div class="card tchat"><b>💬 ${X('دردشة الانتظار','Lobby chat')}</b><div class="tmsgs" id="tmsgs">${chatList()}</div><div class="quick">${QP.map((q,i)=>`<button class="qp" data-a="rqk" data-k="${i}"><span lang="ko" dir="ltr">${esc(q[0])}</span><small>${esc(prim(q[1],q[2]))}</small></button>`).join('')}</div><p class="note">${X('للأمان، الدردشة بعبارات جاهزة فقط — وهي تدريب على الكورية أيضًا!','For safety, chat uses ready-made phrases only — Korean practice too!')}</p></div>
  <button class="btn ghost wide" data-a="rleave">${X('خروج من الغرفة','Leave room')}</button></section>`}
 function tBegin(){const r=RM.room,R=rng(r.seed|0),P=pool(r.lv).filter(getW),qs=[];const used=new Set();while(qs.length<QN&&used.size<P.length){const id=P[Math.floor(R()*P.length)];if(used.has(id))continue;used.add(id);qs.push(mkQ(id,R()<.5?0:1,R))}
  TP={on:1,rd:r.rd,qs,ans:{},start:performance.now()+3500,i:-1,cd:0};TP.raf=requestAnimationFrame(tTick)}
@@ -336,7 +344,7 @@ function tFinal(){if(!TP||!RM||!RM.room)return;const sc=rPlayers().map(p=>({id:p
  const host=RM.room.host===FB.pid,ms=TP.qs.filter((c,i)=>TP.ans[i]!==c.a);
  $('#app').innerHTML=`<div class="game"><div class="wrap center" style="padding-top:24px"><div class="gico">${k===0?'🏆':'👥'}</div><h2 class="cen">${X('النتائج','Results')}</h2><div class="card left">${sc.map((x,j)=>`<div class="wrow rk${x.id===FB.pid?' me':''}"><span class="rn">${['🥇','🥈','🥉'][j]||j+1}</span><span class="grow">${esc(x.n)}</span><b dir="ltr">${x.s}</b></div>`).join('')}</div>
  <p>${lp?X('نقاط الدوري هذا الأسبوع','League points this week')+` <b dir="ltr">+${lp}</b>`:X('ادخل المراكز الثلاثة الأولى لتحصل على نقاط الدوري!','Finish top 3 to earn league points!')}</p>
- ${ms.length?`<div class="card left"><b>❌ ${X('أخطاء','Mistakes')}</b>${ms.map(c=>{const w=getW(c.id);return `<div class="wrow">${KO(w.ko,'grow')}<span class="mean">${esc(w.ar)}</span></div>`}).join('')}</div>`:''}
+ ${ms.length?`<div class="card left"><b>❌ ${X('أخطاء','Mistakes')}</b>${ms.map(c=>{const w=getW(c.id);return `<div class="wrow">${KO(w.ko,'grow')}<span class="mean">${M(w.ar,w.en)}</span></div>`}).join('')}</div>`:''}
  <div class="row two">${host?`<button class="btn" data-a="ragain">${X('جولة أخرى','Play again')}</button>`:''}<button class="btn ghost" data-a="rleave">${X('خروج','Leave')}</button></div>${host?'':`<p class="note">${X('عندما يضغط المضيف «جولة أخرى» تعود إلى الغرفة.','When the host taps "Play again" you return to the room.')}</p>`}</div></div>`}
 
 /* ---------- 게임 탭 ---------- */
@@ -354,9 +362,9 @@ function vPlay(){if(T&&['chal','chmake'].includes(T.kind))return T.done?vResult(
 function vRank(){if(FB&&ready){loadBoard(false);loadLeague(false);if(K.rk.scope==='grp'&&K.rk.g)loadGroupChals(K.rk.g)}
  const gs=(S.groups||[]).filter(c=>NET.groups[c]);if(K.rk.scope==='grp'&&!gs.includes(K.rk.g))K.rk.g=gs[0]||'';
  const ws=weekStart(today());let h=`<section><h2>${X('ترتيب هذا الأسبوع','This week')}</h2><p class="sub" dir="ltr">${ws} ~ ${addD(ws,6)}</p>
- <div class="seg3">${[['all','🌍 الجميع','Everyone'],['grp','👥 مجموعتي','My group']].map(([k,a,e])=>`<button class="${K.rk.scope===k?'on':''}" data-a="rks" data-k="${k}">${X(a,e)}</button>`).join('')}</div>`;
+ <div class="seg3">${[['all','🌍 الجميع','🌍 Everyone'],['grp','👥 مجموعتي','👥 My group']].map(([k,a,e])=>`<button class="${K.rk.scope===k?'on':''}" data-a="rks" data-k="${k}">${X(a,e)}</button>`).join('')}</div>`;
  if(K.rk.scope==='grp'){if(gs.length>1)h+=`<div class="chips gsel">${gs.map(c=>`<button class="chip${K.rk.g===c?' on':''}" data-a="rkg" data-g="${c}">${esc(NET.groups[c].name)}</button>`).join('')}</div>`;if(!gs.length)return h+groupForms()+`</section>`}
- h+=`<div class="seg3 sm">${[['s','📚 الدراسة','Study'],['g','⚡ اللعبة','Game'],['l','👥 الدوري','League']].map(([k,a,e])=>`<button class="${K.rk.tab===k?'on':''}" data-a="rkt" data-k="${k}">${X(a,e)}</button>`).join('')}</div>`;
+ h+=`<div class="seg3 sm">${[['s','📚 الدراسة','📚 Study'],['g','⚡ اللعبة','⚡ Game'],['l','👥 الدوري','👥 League']].map(([k,a,e])=>`<button class="${K.rk.tab===k?'on':''}" data-a="rkt" data-k="${k}">${X(a,e)}</button>`).join('')}</div>`;
  if(!FB)return h+`<div class="card note">${X('الترتيب يحتاج اتصالًا بالخادم.','Ranking needs the server.')}</div></section>`;
  if(!NET.board)return h+`<p class="note">${X('جارٍ التحميل…','Loading…')}</p></section>`;
  let rows=Object.entries(K.rk.tab==='l'?(NET.league||{}):NET.board).filter(([,v])=>v&&typeof v==='object'&&v.n).map(([id,v])=>Object.assign({id},v));
@@ -374,7 +382,7 @@ function groupPanel(code){const g=NET.groups[code],own=g.by===FB.pid,mem=Object.
  <details class="gman"><summary>${X('إدارة المجموعة','Manage group')}</summary>
  ${own?`<form class="crow" data-f="gren" data-g="${code}"><input type="text" maxlength="20" value="${esc(g.name)}"><button class="btn sm">${X('تغيير الاسم','Rename')}</button></form>${mem.filter(([id])=>id!==FB.pid).map(([id,n])=>`<div class="wrow"><span class="grow">${esc(n)}</span><button class="btn ghost sm" data-a="gkick" data-g="${code}" data-id="${id}">${X('إخراج','Remove')}</button></div>`).join('')}`:''}
  <button class="btn ghost wide" data-a="gleave" data-g="${code}">${X('مغادرة المجموعة','Leave group')}</button></details></div>${(S.groups||[]).length<3?groupForms():''}`}
-function groupForms(){return `<div class="card"><b>${X('مجموعة جديدة','New group')}</b><form class="crow" data-f="gnew"><input type="text" maxlength="20" placeholder="${X('اسم المجموعة','')}"><button class="btn sm">${X('أنشئ','Create')}</button></form><b>${X('عندي رمز مجموعة','I have a group code')}</b><form class="crow" data-f="gjoin"><input type="text" maxlength="7" placeholder="ABC123" dir="ltr"><button class="btn sm ghost">${X('انضم','Join')}</button></form><p class="note">${X('حتى ٣ مجموعات لكل شخص، و٥٠ عضوًا لكل مجموعة.','Up to 3 groups per person, 50 members each.')}</p></div>`}
+function groupForms(){return `<div class="card"><b>${X('مجموعة جديدة','New group')}</b><form class="crow" data-f="gnew"><input type="text" maxlength="20" placeholder="${prim('اسم المجموعة','Group name')}"><button class="btn sm">${X('أنشئ','Create')}</button></form><b>${X('عندي رمز مجموعة','I have a group code')}</b><form class="crow" data-f="gjoin"><input type="text" maxlength="7" placeholder="ABC123" dir="ltr"><button class="btn sm ghost">${X('انضم','Join')}</button></form><p class="note">${X('حتى ٣ مجموعات لكل شخص، و٥٠ عضوًا لكل مجموعة.','Up to 3 groups per person, 50 members each.')}</p></div>`}
 
 /* ---------- 설정 ---------- */
 function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone}
@@ -383,8 +391,8 @@ function a2hs(){if(isStandalone())return `<p class="note">✓ ${X('أنت تست
  return (instEv?`<button class="btn wide" data-a="install">${X('أضف إلى الشاشة الرئيسية','Add to home screen')}</button>`:'')+`<p class="note">${ios?X('في سفاري: اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية».','In Safari: tap Share ⬆️ then "Add to Home Screen".'):X('في كروم: اضغط ⋮ ثم «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».','In Chrome: tap ⋮ then "Add to Home screen" or "Install app".')}</p>`}
 function vSet(){const sw=(k,on,a,e)=>`<label class="wrow sw"><span class="grow">${X(a,e)}</span><input type="checkbox" data-a="sw" data-k="${k}" ${on?'checked':''}></label>`;
  return `<section><h2>${X('الإعدادات','Settings')}</h2>
- <div class="card">${sw('en',S.en,'عرض الإنجليزية','Show English')}${sw('pr',prOn(),'عرض النطق (حروف عربية ولاتينية)','Show pronunciation')}</div>
- <div class="card"><b>${X('المستوى','Level')}</b><div class="seg3">${[0,1,2,3].map(l=>`<button class="${S.level===l?'on':''}" data-a="setlv" data-l="${l}">${LVN[l][0]}</button>`).join('')}</div><button class="btn ghost wide" data-a="retest">${X('أعد اختبار المستوى','Retake level test')}</button></div>
+ <div class="card"><b>🌐 ${X('لغة التطبيق','App language')}</b><div class="opts">${LANGS.map(([k,a])=>`<button class="opt langopt${LG()===k?' r':''}" data-a="setlang" data-k="${k}" dir="auto">${a}${LG()===k?' ✓':''}</button>`).join('')}</div><p class="note">${X('الكلمة بين القوسين تظهر بخط صغير.','The language in brackets appears in small text.')}</p>${sw('pr',prOn(),'عرض النطق','Show pronunciation')}</div>
+ <div class="card"><b>${X('المستوى','Level')}</b><div class="seg3">${[0,1,2,3].map(l=>`<button class="${S.level===l?'on':''}" data-a="setlv" data-l="${l}">${prim(LVN[l][0],LVN[l][1])}</button>`).join('')}</div><button class="btn ghost wide" data-a="retest">${X('أعد اختبار المستوى','Retake level test')}</button></div>
  <div class="card"><b>${X('الاسم','Nickname')}</b><form class="crow" data-f="nick"><input type="text" maxlength="12" value="${esc(S.nick)}"><button class="btn sm">${X('حفظ','Save')}</button></form></div>
  <div class="card"><b>🔑 ${X('رمز الحساب','Account code')}</b><p class="note">${X('احفظ هذا الرمز. به تستعيد تقدّمك على جهاز آخر.','Keep this code to restore your progress on another device.')}</p>${S.code?`<div class="copy"><input type="text" readonly value="${fmtCode(S.code)}" dir="ltr" class="codebox"><button class="btn sm" data-a="copycode">${X('نسخ','Copy')}</button></div>`:`<p class="note">${FB?X('جارٍ الإنشاء…','Creating…'):X('يظهر عند الاتصال بالخادم','Shown when connected')}</p>`}
  ${K.pend?`<div class="card warn"><b>«${esc(K.pend.state.nick||'')}»</b><p class="note">${X('سيحلّ هذا الحساب محل تقدّمك على هذا الجهاز.','This account will replace progress on this device.')}</p><div class="row two"><button class="btn" data-a="usecode">${X('استخدمه','Use it')}</button><button class="btn ghost" data-a="nocode">${X('إلغاء','Cancel')}</button></div></div>`:`<form class="crow" data-f="code"><input type="text" maxlength="11" placeholder="XXXXX-XXXXX" dir="ltr"><button class="btn sm ghost">${X('استعادة','Restore')}</button></form>`}</div>
@@ -394,8 +402,9 @@ function vSet(){const sw=(k,on,a,e)=>`<label class="wrow sw"><span class="grow">
 
 /* ---------- 처음 시작 ---------- */
 function vOnb(){const o=K.ob;
+ if(!S.lang||o.st==='lang')return `<div class="wrap hero"><div class="logo" dir="ltr" lang="ko">살람해</div><div class="logo-ar">${APP_AR} · ${APP_EN}</div><h2 class="cen">اختر لغة التطبيق<br><span class="note">Choose the app language</span></h2><div class="opts">${LANGS.map(([k,a])=>`<button class="opt langopt" data-a="setlang" data-k="${k}" dir="auto">${a}</button>`).join('')}</div><p class="note">${'الكلمة بين القوسين تظهر بخط صغير · The language in brackets appears in small text'}</p></div>`;
  if(o.st===0)return `<div class="wrap hero"><div class="logo" dir="ltr" lang="ko">살람해</div><div class="logo-ar">${APP_AR} · ${APP_EN}</div><p class="lead">${X('تعلّم الكورية التي تسمعها في الدراما والكيبوب — ١٠ دقائق يوميًا مع أصدقائك.','Learn the Korean you hear in K-dramas and K-pop — 10 minutes a day with friends.')}</p>
-  ${inviteNote()}<form class="card" data-f="onick"><label><b>${X('ما اسمك؟','Your nickname')}</b></label><input type="text" maxlength="12" id="onick" placeholder="${X('مثلًا: نور','')}" value="${esc(S.nick)}"><button class="btn wide">${X('ابدأ','Start')}</button></form>
+  ${inviteNote()}<form class="card" data-f="onick"><label><b>${X('ما اسمك؟','Your nickname')}</b></label><input type="text" maxlength="12" id="onick" placeholder="${prim('مثلًا: نور','e.g. Noor')}" value="${esc(S.nick)}"><button class="btn wide">${X('ابدأ','Start')}</button></form>
   <details class="card"><summary>🔑 ${X('عندي رمز حساب','I have an account code')}</summary><form class="crow" data-f="code"><input type="text" maxlength="11" placeholder="XXXXX-XXXXX" dir="ltr"><button class="btn sm ghost">${X('استعادة','Restore')}</button></form>${K.pend?`<div class="row two"><button class="btn" data-a="usecode">«${esc(K.pend.state.nick||'')}» ${X('استخدمه','use it')}</button></div>`:''}</details></div>`;
  if(o.st===1)return `<div class="wrap hero"><h2 class="cen">${X('هل تستطيع قراءة الحروف الكورية (الهانغول)؟','Can you read Korean letters (Hangul)?')}</h2><div class="lbig demo" dir="ltr" lang="ko">안녕하세요</div>
   <button class="btn wide" data-a="ob1" data-v="1">${X('نعم، أستطيع','Yes, I can')}</button><button class="btn wide ghost" data-a="ob1" data-v="0">${X('لا، أريد أن أبدأ من الحروف','No, start from letters')}</button></div>`;
@@ -412,11 +421,12 @@ function handleInv(){if(!FB||!S.guided||S.level<0)return;const p=pendInv();try{l
 (()=>{try{const q=new URLSearchParams(location.search);['g','c','r'].forEach(k=>{const v=q.get(k);if(v)localStorage.setItem('sh-'+k,normCode(v))});if(q.toString())history.replaceState(null,'',location.pathname+location.hash)}catch(e){}})();
 
 /* ---------- 팝업 ---------- */
-function openPop(k,li){const d=plan(),D=SH.DL[d.lv][d.n%10],g=D.g[k];if(!g)return;const line=D.lines[+li];K.pop=1;const p=$('#pop');p.innerHTML=`<div class="popin"><div class="wrow">${KO(k,'kmid grow')}${sayB(g[0])}<button class="ib" data-a="popx" aria-label="إغلاق">✕</button></div><p class="note">${X('الأصل','Base form')}: ${KO(g[0])}</p><div class="mean">${esc(g[1])}</div><div class="en" dir="ltr">${esc(g[2])}</div>${line?`<div class="ex">${KO(line.ko)}</div>`:''}</div>`;p.classList.add('on')}
+function openPop(k,li){const d=plan(),D=SH.DL[d.lv][d.n%10],g=D.g[k];if(!g)return;const line=D.lines[+li];K.pop=1;const p=$('#pop');p.innerHTML=`<div class="popin"><div class="wrow">${KO(k,'kmid grow')}${sayB(g[0])}<button class="ib" data-a="popx" aria-label="إغلاق">✕</button></div><p class="note">${X('الأصل','Base form')}: ${KO(g[0])}</p><div class="mean">${M(g[1],g[2])}</div>${line?`<div class="ex">${KO(line.ko)}</div>`:''}</div>`;p.classList.add('on')}
 function closePop(){K.pop=null;$('#pop').classList.remove('on')}
 
 /* ---------- 렌더 ---------- */
-function render(){if(G||TP)return;document.body.classList.toggle('noen',!S.en);document.body.classList.toggle('nopr',!prOn());const app=$('#app');let v=(location.hash||'#today').slice(1)||'today';
+function applyLang(){window.__SH_LANG=S.lang||'ar_en';const h=document.documentElement;h.dir=enMain()?'ltr':'rtl';h.lang=enMain()?'en':'ar'}
+function render(){if(G||TP)return;applyLang();document.body.classList.toggle('nopr',!prOn());const app=$('#app');let v=(location.hash||'#today').slice(1)||'today';
  if(S.level<0||!S.nick||!S.guided){document.body.classList.remove('has-nav');app.innerHTML=vOnb();return}
  if(v==='set'){app.innerHTML=header()+`<main class="wrap">${vSet()}</main>`;document.body.classList.remove('has-nav');return}
  if(!TABS.some(t=>t[0]===v))v='today';
@@ -430,7 +440,7 @@ function celeHTML(){const lv=K.lvup;return `<div class="cele" data-a="celex"><di
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;if(el.tagName==='INPUT'&&el.type==='checkbox')return;const a=el.dataset.a;if(el.tagName==='A'&&a!=='rkg')e.preventDefault();act(a,el)});
-document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.a==='sw'){if(el.dataset.k==='en')S.en=el.checked;else S.pr=el.checked;save();render()}});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.a==='sw'){S.pr=el.checked;save();render()}});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-f]');if(!f)return;e.preventDefault();const inp=f.querySelector('input'),v=inp?inp.value:'',k=f.dataset.f;
  if(k==='onick'){const n=v.trim().slice(0,12);if(!n){toast(X('اكتب اسمك','Enter your name'));return}S.nick=n;save();K.ob={st:1};render()}
  else if(k==='nick'){const n=v.trim().slice(0,12);if(n){S.nick=n;save();pushBoard();toast('✓')}render()}
@@ -465,7 +475,7 @@ function act(a,el){const d=S.level>=0&&S.guided?plan():null,x=d&&d.x,ds=el.datas
  case 'bx':{const q=x.bq.find(q=>!q.ok);if(q)q.pick=[];render();break}
  case 'kr':{x.kr=x.kr||[];const j=+ds.j;if(!x.kr.includes(j)){x.kr.push(j);srsAdd('0-'+(d.n*5+j),true);say(SH.HG0[d.n].words[j][0])}if(x.kr.length>=5)return partDone('k');save();render();break}
  case 'rqk':rSend(ds.k);break;
- case 'rq':{const q=x.rq.find(q=>q.p==null);if(!q)break;q.p=+ds.o;const w=getW(q.id);K.rqfb=q.p===q.a?`<p class="ok">✓ ${KO(w.ko)} = ${esc(w.ar)}</p>`:`<p class="no">✗ ${KO(w.ko)} = ${esc(w.ar)}</p>`;if(x.rq.every(q=>q.p!=null)){K.rqfb='';return partDone('a')}save();render();break}
+ case 'rq':{const q=x.rq.find(q=>q.p==null);if(!q)break;q.p=+ds.o;const w=getW(q.id);K.rqfb=q.p===q.a?`<p class="ok">✓ ${KO(w.ko)} = ${M(w.ar,w.en)}</p>`:`<p class="no">✗ ${KO(w.ko)} = ${M(w.ar,w.en)}</p>`;if(x.rq.every(q=>q.p!=null)){K.rqfb='';return partDone('a')}save();render();break}
  // 단어장
  case 'wf':K.wf=ds.k;render();break;
  case 'wopen':K.wopen=K.wopen===ds.id?null:ds.id;render();break;
@@ -507,6 +517,7 @@ function act(a,el){const d=S.level>=0&&S.guided?plan():null,x=d&&d.x,ds=el.datas
  case 'usecode':useCode();break;
  case 'nocode':K.pend=null;render();break;
  case 'install':if(instEv){instEv.prompt();instEv=null;render()}break;
+ case 'setlang':S.lang=ds.k;save();pushBoard();if(!S.guided&&K.ob.st==='lang')K.ob={st:0};render();window.scrollTo(0,0);break;
  case 'celex':K.cele=false;K.lvup=0;render();break;
  // 처음 시작
  case 'ob1':if(+ds.v){K.ob={st:2,i:0,ok:0};render();setTimeout(()=>say(SH.LTH[0].ko),300)}else{K.ob={st:4,rec:0,why:X('سنبدأ من الحروف خطوة بخطوة. بعد ١٠ أيام تنتقل تلقائيًا إلى المستوى المبتدئ.','We start from the letters. After 10 days you move up automatically.')};render()}break;

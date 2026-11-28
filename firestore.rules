@@ -7,6 +7,7 @@ service cloud.firestore {
     function lk() { return /databases/$(db)/documents/links/$(request.auth.uid); }
     function me() { return exists(lk()) ? get(lk()).data.pid : request.auth.uid; }
     function onlyMine() { return request.resource.data.diff(resource.data).affectedKeys().hasOnly([me()]); }
+    function admin() { return request.auth != null && request.auth.token.email == 'dtsoohong@gmail.com' && request.auth.token.email_verified == true; }
     function nickOk(v) { return v.n is string && v.n.size() > 0 && v.n.size() <= 12; }
 
     // 계정 코드(10자리) → 학습 기록 전체. 코드를 아는 사람만 읽을 수 있음 (목록 조회 불가)
@@ -37,6 +38,7 @@ service cloud.firestore {
     // 그룹 groups/{6자리 코드} = {name, by, at, m:{pid: 닉네임}} — 코드를 알아야 읽을 수 있음
     match /groups/{code} {
       allow get: if signed();
+      allow list: if admin();
       allow create: if signed() && request.resource.data.by == me()
         && request.resource.data.m.keys().hasOnly([me()])
         && request.resource.data.name is string && request.resource.data.name.size() <= 20;
@@ -70,6 +72,12 @@ service cloud.firestore {
           && request.resource.data.k is int && request.resource.data.k >= 0 && request.resource.data.k < 30
           && request.resource.data.n is string && request.resource.data.n.size() <= 12;
       }
+    }
+    // 관리자 통계 stats/{날짜} = {pid: {n,l,g,tp,c,f,s}} — 자기 칸만 쓰기, 읽기는 관리자만
+    match /stats/{d} {
+      allow read: if admin();
+      allow create: if signed() && request.resource.data.keys().hasOnly([me()]) && nickOk(request.resource.data[me()]);
+      allow update: if signed() && onlyMine() && nickOk(request.resource.data[me()]);
     }
     // 콕 찌르기 pokes/{받는 pid}/in/{보낸 pid}
     match /pokes/{to}/in/{from} {
