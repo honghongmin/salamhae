@@ -64,8 +64,11 @@ service cloud.firestore {
       }
       match /m/{mid} {
         allow read: if signed();
+        // 빠른 문구만 허용: k = 문구 번호(0~29), 자유 글 금지
         allow create: if signed() && request.resource.data.p == me()
-          && request.resource.data.t is string && request.resource.data.t.size() <= 100;
+          && request.resource.data.keys().hasOnly(['p','n','k','at'])
+          && request.resource.data.k is int && request.resource.data.k >= 0 && request.resource.data.k < 30
+          && request.resource.data.n is string && request.resource.data.n.size() <= 12;
       }
     }
     // 콕 찌르기 pokes/{받는 pid}/in/{보낸 pid}

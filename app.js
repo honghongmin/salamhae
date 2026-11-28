@@ -308,15 +308,16 @@ function rPlayers(){if(!RM)return[];return Object.entries(RM.ps).filter(([,p])=>
 function rLeave(){if(RM&&FB){const{fs,db}=FB;if(RM.room&&RM.room.host===FB.pid)fs.updateDoc(fs.doc(db,'rooms',RM.id),{st:'end'}).catch(()=>{});fs.setDoc(fs.doc(db,'rooms',RM.id,'p',FB.pid),{left:1},{merge:true}).catch(()=>{})}rStop();render()}
 async function rStart(){if(!RM||!RM.room||RM.room.host!==FB.pid)return;if(rPlayers().length<2){toast(X('يلزم لاعبان على الأقل','Need at least 2 players'));return}try{await FB.fs.updateDoc(FB.fs.doc(FB.db,'rooms',RM.id),{st:'play',seed:Math.floor(Math.random()*1e9),rd:(RM.room.rd|0)+1,hb:Date.now()})}catch(e){toast(X('حدث خطأ','Error'))}}
 function rAgain(){if(!RM||!RM.room||RM.room.host!==FB.pid)return;TP=null;FB.fs.updateDoc(FB.fs.doc(FB.db,'rooms',RM.id),{st:'wait',hb:Date.now()}).catch(()=>{});render()}
-function chatList(){const L=(RM&&RM.msgs)||[];return L.length?L.map(m=>`<div class="msg${FB&&m.p===FB.pid?' me':''}"><b>${esc(m.n)}</b> ${esc(m.t)}</div>`).join(''):`<p class="note">${X('قل مرحبًا 👋','Say hi 👋')}</p>`}
-function rSend(t){t=String(t||'').trim().slice(0,100);if(!t||!RM||!FB)return;if(K.tlast&&Date.now()-K.tlast<1500)return;K.tlast=Date.now();FB.fs.addDoc(FB.fs.collection(FB.db,'rooms',RM.id,'m'),{p:FB.pid,n:S.nick.slice(0,12),t,at:Date.now()}).catch(()=>toast(X('لم تُرسل الرسالة','Message not sent')))}
+const QP=[['안녕하세요! 👋','مرحبًا!','Hello!'],['반가워요! 😊','سعيد بلقائك!','Nice to meet you!'],['빨리 시작해요! ⏰','هيا نبدأ بسرعة!','Let\'s start!'],['잠깐만요! ✋','لحظة من فضلك!','Wait a sec!'],['준비됐어요! 👍','أنا جاهز!','I\'m ready!'],['화이팅! 🔥','بالتوفيق! (فايتينغ)','Fighting!'],['와, 대박! 😮','واو، رائع!','Wow, awesome!'],['ㅋㅋㅋ 😂','هههه','LOL'],['아깝다! 😭','يا خسارة!','So close!'],['잘했어요! 👏','أحسنت!','Well done!'],['한 판 더! 🔁','جولة أخرى!','One more round!'],['GG! 고마워요 🙏','لعبة جيدة! شكرًا','GG! Thanks'],['또 만나요! 👋','إلى اللقاء!','See you again!']];
+function chatList(){const L=((RM&&RM.msgs)||[]).filter(m=>QP[m.k]);return L.length?L.map(m=>{const q=QP[m.k];return `<div class="msg${FB&&m.p===FB.pid?' me':''}"><b>${esc(m.n)}</b> <span lang="ko" dir="ltr">${esc(q[0])}</span> <small class="mq">${esc(q[1])}</small></div>`}).join(''):`<p class="note">${X('اضغط عبارة لترسلها 👋','Tap a phrase to send it 👋')}</p>`}
+function rSend(k){k=+k;if(!QP[k]||!RM||!FB)return;if(K.tlast&&Date.now()-K.tlast<1500){toast(X('انتظر قليلًا','Wait a moment'));return}K.tlast=Date.now();FB.fs.addDoc(FB.fs.collection(FB.db,'rooms',RM.id,'m'),{p:FB.pid,n:S.nick.slice(0,12),k,at:Date.now()}).catch(()=>toast(X('لم تُرسل الرسالة','Message not sent')))}
 function rInvite(){if(!RM)return;share(APP_EN,`👥 ${S.nick}: ${X('تعال نلعب مسابقة الكلمات الكورية الآن!','Come play a Korean word battle now!')}`.replace(/<[^>]+>/g,''),baseUrl()+'?r='+RM.id)}
 function vRoom(){const r=RM.room;if(!r)return `<section><p class="note">…</p><button class="btn ghost wide" data-a="rleave">${X('خروج','Leave')}</button></section>`;const L=rPlayers(),host=r.host===FB.pid;
  return `<section><h2>👥 ${X('مسابقة جماعية','Team battle')}</h2><p class="sub">${X('رمز الغرفة','Room')} <b dir="ltr">${esc(RM.id)}</b> · <span dir="ltr">${L.length}/${RMAX}</span> · ${lvName(r.lv)} ${r.grp?'· 👥 '+esc((NET.groups[r.grp]||{}).name||''):''}</p>
  <div class="card">${L.map(p=>`<div class="wrow"><span class="grow">${esc(p.n)}${p.id===FB.pid?' ('+X('أنا','me')+')':''}</span>${p.id===r.host?`<span class="bdg ok">${X('المضيف','host')}</span>`:''}</div>`).join('')}</div>
  <div class="card note">${X(`${QN} كلمة، ${QD/1000} ثوانٍ لكل كلمة. الإجابة الصحيحة الأسرع = نقاط أكثر. المراكز ١·٢·٣ تحصل على ٥·٣·١ نقاط في دوري الأسبوع.`,`${QN} words, ${QD/1000}s each. Faster correct = more points. Top 3 get 5·3·1 league points.`)}</div>
  <div class="row two"><button class="btn ghost" data-a="rinv">${X('ادعُ أصدقاءك','Invite')}</button>${host?`<button class="btn" data-a="rstart" ${L.length<2?'disabled':''}>${L.length<2?X('بانتظار لاعب آخر','Waiting for players'):X('ابدأ','Start')}</button>`:`<span class="note center">${X('بانتظار المضيف…','Waiting for host…')}</span>`}</div>
- <div class="card tchat"><b>💬 ${X('دردشة الانتظار','Lobby chat')}</b><div class="tmsgs" id="tmsgs">${chatList()}</div><div class="quick">${['안녕! 👋','빨리 시작해요!','화이팅! 🔥','ㅋㅋㅋ','GG 👏'].map(q=>`<button class="chip" data-a="rqk" data-t="${esc(q)}" lang="ko">${esc(q)}</button>`).join('')}</div><form class="crow" data-f="chat"><input id="tcin" type="text" maxlength="100" placeholder="${X('اكتب رسالة…','')}" autocomplete="off"><button class="btn sm">${X('أرسل','Send')}</button></form></div>
+ <div class="card tchat"><b>💬 ${X('دردشة الانتظار','Lobby chat')}</b><div class="tmsgs" id="tmsgs">${chatList()}</div><div class="quick">${QP.map((q,i)=>`<button class="qp" data-a="rqk" data-k="${i}"><span lang="ko" dir="ltr">${esc(q[0])}</span><small>${esc(q[1])}</small></button>`).join('')}</div><p class="note">${X('للأمان، الدردشة بعبارات جاهزة فقط — وهي تدريب على الكورية أيضًا!','For safety, chat uses ready-made phrases only — Korean practice too!')}</p></div>
  <button class="btn ghost wide" data-a="rleave">${X('خروج من الغرفة','Leave room')}</button></section>`}
 function tBegin(){const r=RM.room,R=rng(r.seed|0),P=pool(r.lv).filter(getW),qs=[];const used=new Set();while(qs.length<QN&&used.size<P.length){const id=P[Math.floor(R()*P.length)];if(used.has(id))continue;used.add(id);qs.push(mkQ(id,R()<.5?0:1,R))}
  TP={on:1,rd:r.rd,qs,ans:{},start:performance.now()+3500,i:-1,cd:0};TP.raf=requestAnimationFrame(tTick)}
@@ -434,7 +435,7 @@ document.addEventListener('submit',e=>{const f=e.target.closest('form[data-f]');
  if(k==='onick'){const n=v.trim().slice(0,12);if(!n){toast(X('اكتب اسمك','Enter your name'));return}S.nick=n;save();K.ob={st:1};render()}
  else if(k==='nick'){const n=v.trim().slice(0,12);if(n){S.nick=n;save();pushBoard();toast('✓')}render()}
  else if(k==='code')findCode(v);else if(k==='gnew')groupCreate(v);else if(k==='gjoin')groupJoin(v);else if(k==='gren')groupRename(f.dataset.g,v);
- else if(k==='chat'){rSend(v);inp.value='';inp.focus()}});
+ });
 window.addEventListener('hashchange',()=>{closePop();if(location.hash!=='#play'){rlStop()}window.scrollTo(0,0);render()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop()});
 
@@ -463,7 +464,7 @@ function act(a,el){const d=S.level>=0&&S.guided?plan():null,x=d&&d.x,ds=el.datas
  case 'bp':{const q=x.bq.find(q=>!q.ok),ch=jamoChips(q.s,d.n),need=dec(q.s).filter(Boolean);q.pick.push(+ds.i);K.bfb='';if(q.pick.length===need.length){const got=q.pick.map(i=>ch[i]);if(got.join('')===need.join('')){q.ok=1;say(q.s);K.bfb='';if(x.bq.every(q=>q.ok))return partDone('s')}else{q.pick=[];K.bfb=`<span class="no">${X('حاول مرة أخرى','Try again')}</span>`}}save();render();break}
  case 'bx':{const q=x.bq.find(q=>!q.ok);if(q)q.pick=[];render();break}
  case 'kr':{x.kr=x.kr||[];const j=+ds.j;if(!x.kr.includes(j)){x.kr.push(j);srsAdd('0-'+(d.n*5+j),true);say(SH.HG0[d.n].words[j][0])}if(x.kr.length>=5)return partDone('k');save();render();break}
- case 'rqk':rSend(ds.t);break;
+ case 'rqk':rSend(ds.k);break;
  case 'rq':{const q=x.rq.find(q=>q.p==null);if(!q)break;q.p=+ds.o;const w=getW(q.id);K.rqfb=q.p===q.a?`<p class="ok">✓ ${KO(w.ko)} = ${esc(w.ar)}</p>`:`<p class="no">✗ ${KO(w.ko)} = ${esc(w.ar)}</p>`;if(x.rq.every(q=>q.p!=null)){K.rqfb='';return partDone('a')}save();render();break}
  // 단어장
  case 'wf':K.wf=ds.k;render();break;

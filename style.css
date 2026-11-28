@@ -149,7 +149,10 @@ details summary{cursor:pointer;font-weight:700;padding:4px 0}
 .tchat .tmsgs{max-height:180px;overflow-y:auto;padding:6px 0;display:flex;flex-direction:column;gap:4px}
 .msg{background:var(--soft);border-radius:12px;padding:4px 10px;align-self:flex-start;max-width:85%}
 .msg.me{align-self:flex-end;background:color-mix(in srgb,var(--brand) 18%,var(--card))}
-.quick{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.quick .chip{font-size:14px;min-height:34px;white-space:nowrap}
+.quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;padding:6px 0}
+.qp{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px}
+.qp span{font-size:15px;font-weight:600}.qp small{font-size:12px;color:var(--mute)}
+.msg .mq{color:var(--mute);font-size:12px}
 
 /* 단어장·랭킹 */
 .seg3{display:flex;gap:6px;background:var(--soft);padding:4px;border-radius:14px;margin:8px 0 12px}
