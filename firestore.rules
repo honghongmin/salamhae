@@ -1,0 +1,77 @@
+rules_version = '2';
+// 살람해 Firestore 보안 규칙 — Firebase 콘솔 > Firestore > 규칙 에 붙여 넣기
+// pid = 사람 고유 번호. 첫 기기의 익명 uid이고, 계정 코드로 다른 기기를 연결하면 links/{uid}에 pid가 기록됨
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function lk() { return /databases/$(db)/documents/links/$(request.auth.uid); }
+    function me() { return exists(lk()) ? get(lk()).data.pid : request.auth.uid; }
+    function onlyMine() { return request.resource.data.diff(resource.data).affectedKeys().hasOnly([me()]); }
+    function nickOk(v) { return v.n is string && v.n.size() > 0 && v.n.size() <= 12; }
+
+    // 계정 코드(10자리) → 학습 기록 전체. 코드를 아는 사람만 읽을 수 있음 (목록 조회 불가)
+    match /accounts/{code} {
+      allow get: if signed();
+      allow create: if signed() && request.resource.data.pid == request.auth.uid;
+      allow update: if signed() && request.resource.data.pid == resource.data.pid && me() == resource.data.pid;
+    }
+    // 기기(uid) → 사람(pid) 연결
+    match /links/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow create, update: if signed() && request.auth.uid == uid
+        && (request.resource.data.pid == uid
+            || get(/databases/$(db)/documents/accounts/$(request.resource.data.code)).data.pid == request.resource.data.pid);
+    }
+    // 주간 랭킹판 boards/{주 시작일} = {pid: {n,l,s,w,td,tp,g,t}} — 자기 칸만 쓰기
+    match /boards/{wk} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.keys().hasOnly([me()]) && nickOk(request.resource.data[me()]);
+      allow update: if signed() && onlyMine() && nickOk(request.resource.data[me()]);
+    }
+    // 단체전 리그 leagues/{주 시작일} = {pid: {n,p,g,w}}
+    match /leagues/{wk} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.keys().hasOnly([me()]);
+      allow update: if signed() && onlyMine();
+    }
+    // 그룹 groups/{6자리 코드} = {name, by, at, m:{pid: 닉네임}} — 코드를 알아야 읽을 수 있음
+    match /groups/{code} {
+      allow get: if signed();
+      allow create: if signed() && request.resource.data.by == me()
+        && request.resource.data.m.keys().hasOnly([me()])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20;
+      allow update: if signed() && (
+        resource.data.by == me()
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m'])
+            && request.resource.data.m.diff(resource.data.m).affectedKeys().hasOnly([me()])
+            && request.resource.data.m.size() <= 50));
+    }
+    // 도전장 challenges/{id} = {by, n, ids, seed, grp, at, sc:{pid:{n,s,at}}}
+    match /challenges/{id} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.by == me();
+      allow update: if signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sc'])
+        && request.resource.data.sc.diff(resource.data.sc).affectedKeys().hasOnly([me()]);
+    }
+    // 단체전 방 rooms/{id} (+ p 참가자, m 채팅)
+    match /rooms/{id} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.host == me();
+      allow update, delete: if signed() && resource.data.host == me();
+      match /p/{pid} {
+        allow read: if signed();
+        allow write: if signed() && pid == me();
+      }
+      match /m/{mid} {
+        allow read: if signed();
+        allow create: if signed() && request.resource.data.p == me()
+          && request.resource.data.t is string && request.resource.data.t.size() <= 100;
+      }
+    }
+    // 콕 찌르기 pokes/{받는 pid}/in/{보낸 pid}
+    match /pokes/{to}/in/{from} {
+      allow read, delete: if signed() && to == me();
+      allow create, update: if signed() && from == me();
+    }
+  }
+}
