@@ -187,3 +187,17 @@ details summary{cursor:pointer;font-weight:700;padding:4px 0}
 .cele{position:fixed;inset:0;background:rgba(18,10,40,.55);display:grid;place-items:center;z-index:35;padding:20px}
 .celein{background:var(--card);border-radius:22px;padding:24px;max-width:380px;width:100%;text-align:center}
 .about p{font-size:15px}
+
+/* 사용법·홈 화면 추가 */
+.guide .gl2{text-align:start;padding-inline-start:20px;margin:14px auto;max-width:520px}
+.guide .gl2 li{margin:10px 0;line-height:1.55}
+.guide .gl2 .en{display:block;margin-top:2px}
+.steps{padding-inline-start:22px;margin:8px 0 12px}.steps li{margin:8px 0;line-height:1.5}.steps .en{display:block}
+.tip1{border-color:var(--star);background:color-mix(in srgb,var(--star) 12%,var(--card));margin-top:12px}
+.tip1 .btn{margin-top:8px}
+.a2c{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--card));margin-top:12px}
+.celein.left{text-align:start;max-height:85vh;overflow:auto}
+.top .ib.gear+.ib.gear{margin-inline-start:6px}
+.top .ib.gear{font-size:18px}
+h2 .en,.tip1 .en,.lead .en,.celein .en,.a2c .en,.guide .en,.card.warn b .en,.steps .en{display:block;margin-top:2px}
+h2 .en{font-size:14px;font-weight:500}

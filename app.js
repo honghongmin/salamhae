@@ -114,7 +114,7 @@ const normK=s=>tok(s).join(' ');
 function header(){const d=S.level>=0?plan():null,st=streak();
  const lab=S.level===0?[['حروف','Letters'],['استمع','Listen'],['ركّب','Build'],['اقرأ','Read'],['راجع','Review']]:[['كلمات','Words'],['مراجعة','Review'],['جُمل','Sentences'],['ركّب','Build'],['حوار','Dialogue']];
  return `<header class="top"><div class="wrap"><div class="hrow"><div class="grow"><div class="brand"><span dir="ltr" lang="ko">${APP_KO}</span> · ${APP_AR}</div><div class="hi">${X('أهلًا','Hi')}<b>${esc(S.nick)}</b></div><span class="lv">${lvName(S.level)}</span></div>
- <div class="big" dir="ltr">${st}<small>${X('أيام متتالية','day streak')}</small></div><a class="ib gear" href="#set" aria-label="الإعدادات">${IC.gear}</a></div>
+ <div class="big" dir="ltr">${st}<small>${X('أيام متتالية','day streak')}</small></div><button class="ib gear" data-a="guide" aria-label="?">❓</button><a class="ib gear" href="#set" aria-label="الإعدادات">${IC.gear}</a></div>
  ${d?`<div class="track">${PARTS.map((p,i)=>`<div class="seg${d.p[p]?' on':''}"><i>${d.p[p]?'✓':i+1}</i>${prim(lab[i][0],lab[i][1])}</div>`).join('')}</div>`:''}</div></header>`}
 function tabs(v){return `<nav class="tabs" aria-label="القائمة"><div class="wrap tabin">${TABS.map(([k,a,e])=>`<a href="#${k}" class="${v===k?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${NAV[k]}</svg><span>${prim(a,e)}</span></a>`).join('')}</div></nav>`}
 
@@ -396,9 +396,76 @@ function vSet(){const sw=(k,on,a,e)=>`<label class="wrow sw"><span class="grow">
  <div class="card"><b>${X('الاسم','Nickname')}</b><form class="crow" data-f="nick"><input type="text" maxlength="12" value="${esc(S.nick)}"><button class="btn sm">${X('حفظ','Save')}</button></form></div>
  <div class="card"><b>🔑 ${X('رمز الحساب','Account code')}</b><p class="note">${X('احفظ هذا الرمز. به تستعيد تقدّمك على جهاز آخر.','Keep this code to restore your progress on another device.')}</p>${S.code?`<div class="copy"><input type="text" readonly value="${fmtCode(S.code)}" dir="ltr" class="codebox"><button class="btn sm" data-a="copycode">${X('نسخ','Copy')}</button></div>`:`<p class="note">${FB?X('جارٍ الإنشاء…','Creating…'):X('يظهر عند الاتصال بالخادم','Shown when connected')}</p>`}
  ${K.pend?`<div class="card warn"><b>«${esc(K.pend.state.nick||'')}»</b><p class="note">${X('سيحلّ هذا الحساب محل تقدّمك على هذا الجهاز.','This account will replace progress on this device.')}</p><div class="row two"><button class="btn" data-a="usecode">${X('استخدمه','Use it')}</button><button class="btn ghost" data-a="nocode">${X('إلغاء','Cancel')}</button></div></div>`:`<form class="crow" data-f="code"><input type="text" maxlength="11" placeholder="XXXXX-XXXXX" dir="ltr"><button class="btn sm ghost">${X('استعادة','Restore')}</button></form>`}</div>
- <div class="card"><b>📱 ${X('التطبيق على الشاشة الرئيسية','Home-screen app')}</b>${a2hs()}</div>
+ <div class="card"><b>📱 ${X('أضف إلى الشاشة الرئيسية','Add to home screen')}</b>${a2hsSteps()}</div>
+ <div class="card"><b>📖 ${X('دليل الاستخدام','How to use')}</b><button class="btn ghost wide" data-a="guide">${X('اعرض الدليل','Open the guide')}</button><button class="btn ghost wide" data-a="tipsreset">${X('أظهر نصائح التبويبات مجددًا','Show tab tips again')}</button></div>
  <div class="card about"><b>${X('عن الاسم','About the name')}</b><p>${X('«سلام» تعني السلام والتحية، و«살람해» يشبه صوت «사랑해» (أحبك). وكلمة «안녕» في التحية الكورية تعني أيضًا «السلام والطمأنينة» — «안녕» و«سلام» بالمعنى نفسه!','"Salam" means peace; "Salamhae" sounds like 사랑해 (I love you). Korean 안녕 also means peace — 안녕 and salam share the same meaning!')}</p></div>
  <a class="btn ghost wide" href="#today">${X('رجوع','Back')}</a></section>`}
+
+/* ---------- 사용법·홈 화면 추가 ---------- */
+const UA=navigator.userAgent||'';
+const isIOS=/iphone|ipad|ipod/i.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+const isAndroid=/android/i.test(UA);
+const inApp=/Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Snapchat|Line\/|KAKAOTALK|WhatsApp|Twitter/i.test(UA);
+const GUIDE=[
+ ['📅',['خمس خانات يوميًا','Five boxes a day'],[
+  ['في تبويب «اليوم» خمس خانات. اضغط على الخانة لتفتحها.','The Today tab has five boxes. Tap a box to open it.'],
+  ['عندما تنهي الخانة يظهر ✓ وتفتح الخانة التالية تلقائيًا.','When you finish a box it gets a ✓ and the next one opens.'],
+  ['أكمل الخمس كلها = اكتمل يومك وتزيد سلسلة الأيام 🔥.','Finish all five = your day is done and your 🔥 streak grows.'],
+  ['حوالي ١٠–١٥ دقيقة يوميًا. درس جديد كل يوم.','About 10–15 minutes a day. A new lesson every day.']]],
+ ['📚',['كيف تعمل كل خانة؟','How each box works'],[
+  ['١ كلمات: اقرأ واستمع، ثم اضغط «أعرفها» أو «لم أعرفها».','1 Words: read and listen, then tap "I knew it" or "New to me".'],
+  ['٢ مراجعة: الكلمات القديمة تعود بعد ١، ٣، ٧، ١٤، ٣٠ يومًا.','2 Review: old words come back after 1, 3, 7, 14, 30 days.'],
+  ['٣ جمل: استمع للجمل، ثم رتّب كلمات جملة الأمس (إملاء).','3 Sentences: listen, then put yesterday\'s sentence in order.'],
+  ['٤ ركّب: اضغط الكلمات الكورية بالترتيب الصحيح ثم «تحقّق».','4 Build: tap the Korean words in the right order, then Check.'],
+  ['٥ حوار: اضغط الكلمات المسطّرة لترى معناها، وأجب عن سؤالين.','5 Dialogue: tap underlined words for their meaning, then answer 2 questions.'],
+  ['في مستوى الهانغول: حروف ← استمع واختر ← ركّب المقطع ← اقرأ ← راجع.','Hangul level: letters → listen & pick → build a syllable → read → review.']]],
+ ['🔊',['استمع وانطق','Listen and speak'],[
+  ['اضغط 🔊 لتسمع النطق الكوري، و🐢 لتسمعه ببطء.','Tap 🔊 to hear Korean, 🐢 to hear it slowly.'],
+  ['النطق مكتوب بحروف عربية ولاتينية. يمكنك إخفاؤه من الإعدادات ⚙️.','Pronunciation is written in Arabic and Latin letters. You can hide it in Settings ⚙️.'],
+  ['ردّد بصوت عالٍ بعد كل جملة — هذا أسرع طريق للتعلّم!','Repeat out loud after each sentence — the fastest way to learn!'],
+  ['لا يوجد صوت؟ أضف «الكورية» في إعدادات الجهاز: الآيفون: الإعدادات ← تسهيلات الاستخدام ← المحتوى المنطوق ← الأصوات. أندرويد: الإعدادات ← تحويل النص إلى كلام.','No sound? Add Korean in your device settings. iPhone: Settings → Accessibility → Spoken Content → Voices. Android: Settings → Text-to-speech.']]],
+ ['⭐',['كلماتي والاختبارات','My words & tests'],[
+  ['اضغط ⭐ على أي كلمة صعبة. كلمات النجوم تظهر أكثر في المراجعة.','Tap ⭐ on any hard word. Starred words come up more in review.'],
+  ['تبويب «كلماتي»: كل كلماتك، والنجوم، وأخطاء الألعاب.','My words tab: all your words, starred ones and game mistakes.'],
+  ['تبويب «اختبار»: اختبار الأسبوع واختبار النجوم (١٠ أسئلة).','Test tab: the weekly test and the starred test (10 questions).']]],
+ ['🎮',['العب','Play'],[
+  ['⚡ تحدي ٦٠ ثانية: أجب عن أكبر عدد من الكلمات. السلسلة الصحيحة تعطي نقاطًا أكثر.','⚡ 60-second quiz: answer as many words as you can. Streaks give more points.'],
+  ['⚔️ تحدٍّ لصديق: أجب عن ١٠ أسئلة، ثم أرسل الرابط. صديقك يجيب عن الأسئلة نفسها.','⚔️ Challenge a friend: answer 10 questions, send the link; your friend gets the same ones.'],
+  ['👥 مسابقة جماعية: حتى ١٠ لاعبين معًا. الأسرع والأصح يفوز ويحصل على نقاط الدوري.','👥 Team battle: up to 10 players. Fastest correct answers win league points.'],
+  ['الدردشة في الغرفة بعبارات كورية جاهزة فقط — آمنة وتدريب على الكورية!','Room chat uses ready-made Korean phrases only — safe and good practice!']]],
+ ['👥',['المجموعات والترتيب','Groups & ranking'],[
+  ['تبويب «الترتيب» ← «👥 مجموعتي» ← أنشئ مجموعة.','Rank tab → "👥 My group" → create a group.'],
+  ['اضغط «أرسل رابط الدعوة» وأرسله في واتساب أو إنستغرام.','Tap "Send invite" and share it on WhatsApp or Instagram.'],
+  ['ترون ترتيبكم وكم خانة أكمل كل صديق اليوم.','See your ranking and how many boxes each friend did today.'],
+  ['صديق لم يدرس اليوم؟ اضغط 👉 لتنكزه!','A friend hasn\'t studied today? Tap 👉 to poke them!'],
+  ['حتى ٣ مجموعات لكل شخص، و٥٠ عضوًا لكل مجموعة.','Up to 3 groups per person, 50 members each.']]],
+ ['🔑',['احفظ رمز حسابك','Save your account code'],[
+  ['الإعدادات ⚙️ ← رمز الحساب (١٠ خانات).','Settings ⚙️ → Account code (10 characters).'],
+  ['احفظه في الملاحظات أو التقط صورة للشاشة.','Save it in your notes or take a screenshot.'],
+  ['بهذا الرمز تستعيد كل تقدّمك على هاتف جديد.','With this code you can restore all your progress on a new phone.']]],
+ ['📱',['أضف التطبيق إلى الشاشة الرئيسية','Add the app to your home screen'],null]
+];
+function a2hsSteps(){if(isStandalone())return `<p class="ok">✓ ${X('رائع! أنت تستخدم التطبيق من الشاشة الرئيسية.','Great! You are using the home-screen app.')}</p>`;
+ const ol=L=>`<ol class="steps">${L.map(s=>`<li>${X(s[0],s[1])}</li>`).join('')}</ol>`;let h=`<p class="note">${X('يفتح مثل التطبيق، بملء الشاشة، وبضغطة واحدة كل يوم. لا يحتاج متجر تطبيقات.','Opens like an app, full screen, one tap a day. No app store needed.')}</p>`;
+ if(inApp)h+=`<div class="card warn"><b>⚠️ ${X('افتح الرابط في المتصفح أولًا','Open the link in your browser first')}</b>${ol([['أنت داخل تطبيق (إنستغرام / تيك توك / واتساب…).','You are inside an app (Instagram / TikTok / WhatsApp…).'],['اضغط ⋯ أو ⋮ في الأعلى.','Tap ⋯ or ⋮ at the top.'],[isIOS?'اختر «فتح في سفاري» أو «Open in browser».':'اختر «فتح في كروم» أو «Open in browser».',isIOS?'Choose "Open in Safari" / "Open in browser".':'Choose "Open in Chrome" / "Open in browser".']])}</div>`;
+ if(instEv)h+=`<button class="btn wide" data-a="install">📲 ${X('ثبّت التطبيق الآن','Install the app now')}</button>`;
+ if(isIOS&&/CriOS/.test(UA))h+=`<b>${X('آيفون — كروم','iPhone — Chrome')}</b>`+ol([['اضغط زر المشاركة ⬆️ بجانب العنوان في الأعلى.','Tap the Share button ⬆️ next to the address bar.'],['اختر «إضافة إلى الشاشة الرئيسية» ➕.','Choose "Add to Home Screen" ➕.'],['اضغط «إضافة».','Tap "Add".']]);
+ else if(isIOS)h+=`<b>${X('آيفون — سفاري','iPhone — Safari')}</b>`+ol([['اضغط زر المشاركة ⬆️ (مربّع بسهم) في أسفل الشاشة.','Tap the Share button ⬆️ (square with an arrow) at the bottom.'],['انزل في القائمة واختر «إضافة إلى الشاشة الرئيسية» ➕.','Scroll down and choose "Add to Home Screen" ➕.'],['اضغط «إضافة» في الأعلى.','Tap "Add" at the top.'],['ستجد أيقونة «살» على شاشتك 🎉','You\'ll find the 살 icon on your home screen 🎉']]);
+ else if(/SamsungBrowser/i.test(UA))h+=`<b>${X('سامسونج إنترنت','Samsung Internet')}</b>`+ol([['اضغط ☰ في الأسفل.','Tap ☰ at the bottom.'],['اختر «إضافة الصفحة إلى» ← «الشاشة الرئيسية».','Choose "Add page to" → "Home screen".'],['اضغط «إضافة».','Tap "Add".']]);
+ else if(isAndroid)h+=`<b>${X('أندرويد — كروم','Android — Chrome')}</b>`+ol([['اضغط ⋮ في أعلى الشاشة.','Tap ⋮ at the top right.'],['اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».','Choose "Install app" or "Add to Home screen".'],['اضغط «تثبيت» أو «إضافة».','Tap "Install" or "Add".'],['ستجد أيقونة «살» على شاشتك 🎉','You\'ll find the 살 icon on your home screen 🎉']]);
+ else h+=`<b>${X('على الهاتف','On your phone')}</b>`+ol([['افتح هذا الرابط على هاتفك في سفاري (آيفون) أو كروم (أندرويد).','Open this link on your phone in Safari (iPhone) or Chrome (Android).'],['آيفون: زر المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية».','iPhone: Share ⬆️ → "Add to Home Screen".'],['أندرويد: ⋮ ← «تثبيت التطبيق».','Android: ⋮ → "Install app".']]);
+ return h}
+function guideSlide(i){const g=GUIDE[i];return `<div class="gico">${g[0]}</div><h2 class="cen">${X(g[1][0],g[1][1])}</h2>${g[2]?`<ul class="gl2">${g[2].map(b=>`<li>${X(b[0],b[1])}</li>`).join('')}</ul>`:`<div class="card left">${a2hsSteps()}</div>`}`}
+function vGuide(){const i=K.gi|0,last=i>=GUIDE.length-1;return `<div class="wrap hero guide">${guideSlide(i)}<div class="dots">${GUIDE.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div><div class="row two">${i>0?`<button class="btn ghost" data-a="gprev">${X('السابق','Back')}</button>`:''}<button class="btn" data-a="gnext">${last?(S.guided?X('تمّ','Done'):X('لنبدأ!','Let\'s go!')):X('التالي','Next')}</button></div>${!last?`<button class="btn ghost wide sm" data-a="gskip">${X('تخطَّ','Skip')}</button>`:''}</div>`}
+/* 탭 처음 들어갈 때 한 번 나오는 안내 */
+const TIPS={today:[['اضغط على أي خانة لتفتحها. أكمل الخمس لتكمل يومك 🔥','Tap a box to open it. Finish all five to complete your day 🔥']],
+ words:[['كل كلمة تتعلّمها تُحفظ هنا. اضغط الكلمة لترى المثال، و⭐ للكلمات الصعبة.','Every word you learn is saved here. Tap a word for its example, ⭐ for hard words.']],
+ test:[['اختبر نفسك مرة في الأسبوع. الأخطاء تعود إلى المراجعة تلقائيًا.','Test yourself once a week. Mistakes go back into review automatically.']],
+ play:[['⚡ وحدك، ⚔️ مع صديق برابط، 👥 مع عدة أصدقاء في الوقت نفسه.','⚡ alone, ⚔️ with a friend by link, 👥 with several friends at once.']],
+ rank:[['أنشئ مجموعة وأرسل الرابط لأصدقائك لتتنافسوا معًا كل أسبوع.','Create a group and send the link to friends to compete every week.']]};
+function tipCard(v){S.tips=S.tips||{};if(S.tips[v]||!TIPS[v])return'';return `<div class="card tip1"><div class="wrow"><span class="grow">💡 ${TIPS[v].map(t=>X(t[0],t[1])).join('<br>')}</span><button class="ib sm" data-a="tipx" data-k="${v}" aria-label="إغلاق">✕</button></div><button class="btn ghost sm" data-a="guide">📖 ${X('دليل الاستخدام الكامل','Full guide')}</button></div>`}
+function a2hsCard(){if(isStandalone()||!S.guided)return'';const t=today();if(S.a2At&&S.a2At>t)return'';if(totalDays()<1)return'';return `<div class="card a2c"><div class="wrow"><span class="gico sm">📱</span><span class="grow"><b>${X('أضف «살람해» إلى الشاشة الرئيسية','Add Salamhae to your home screen')}</b><br><span class="note">${X('افتحه بضغطة واحدة كل يوم','Open it with one tap every day')}</span></span></div><div class="row two"><button class="btn sm" data-a="a2open">${X('كيف؟','How?')}</button><button class="btn ghost sm" data-a="a2later">${X('لاحقًا','Later')}</button></div></div>`}
+function a2Modal(){return `<div class="cele" data-a="a2close"><div class="celein left" data-a="noop"><div class="wrow"><b class="grow">📱 ${X('أضف إلى الشاشة الرئيسية','Add to home screen')}</b><button class="ib sm" data-a="a2close" aria-label="إغلاق">✕</button></div>${a2hsSteps()}<button class="btn wide" data-a="a2close">${X('حسنًا','OK')}</button></div></div>`}
 
 /* ---------- 처음 시작 ---------- */
 function vOnb(){const o=K.ob;
@@ -411,12 +478,11 @@ function vOnb(){const o=K.ob;
  if(o.st===2){const q=SH.LTH[o.i];return `<div class="wrap hero"><p class="note">${X('تحقّق سريع','Quick check')} <span dir="ltr">${o.i+1}/4</span></p><h2 class="cen">${X('استمع واختر الكلمة','Listen and pick the word')}</h2><button class="btn big-say" data-a="say" data-t="${esc(q.ko)}">🔊</button><div class="opts grid2">${q.o.map(x=>`<button class="opt kopt" data-a="ob2" data-v="${esc(x)}" lang="ko">${esc(x)}</button>`).join('')}</div></div>`}
  if(o.st===3){const q=SH.LT[o.i];return `<div class="wrap hero"><p class="note">${X('اختبار المستوى','Level test')} <span dir="ltr">${o.i+1}/15</span></p><div class="qbar"><i style="width:${o.i/15*100}%"></i></div><div class="card center qcard">${KO(q.ko,'kbig')} ${sayB(q.ko)}</div><div class="opts">${q.o.map((x,i)=>`<button class="opt" data-a="ob3" data-v="${i}">${X(esc(x[0]),esc(x[1]))}</button>`).join('')}<button class="opt idk" data-a="ob3" data-v="-1">${X('لا أعرف','I don\'t know')}</button></div></div>`}
  if(o.st===4){const L=o.rec;return `<div class="wrap hero"><div class="gico">🎯</div><h2 class="cen">${X('مستواك المقترح','Suggested level')}: ${lvName(L)}</h2><p class="sub cen">${o.why||''}</p><div class="opts">${[0,1,2,3].map(l=>`<button class="opt${l===L?' r':''}" data-a="ob4" data-l="${l}">${lvName(l)}${l===L?' ✓':''}</button>`).join('')}</div></div>`}
- if(o.st===5){const G5=[['📅','خمس خانات يوميًا','Five boxes a day','كلمات، مراجعة، جمل، تركيب، حوار. أكملها كلها لتكمل يومك.','Words, review, sentences, build, dialogue. Fill all five.'],['🔊','استمع كثيرًا','Listen a lot','اضغط 🔊 لتسمع النطق الكوري. إن لم تسمع شيئًا، أضف اللغة الكورية في إعدادات جهازك.','Tap 🔊 to hear Korean. If silent, add Korean in device settings.'],['👥','تعلّم مع أصدقائك','Learn with friends','أنشئ مجموعة وتنافسوا في الترتيب والتحديات والمسابقات الجماعية.','Create a group and compete in rankings, challenges and team battles.']];const g=G5[o.i];
-  return `<div class="wrap hero"><div class="gico">${g[0]}</div><h2 class="cen">${X(g[1],g[2])}</h2><p class="lead">${X(g[3],g[4])}</p><div class="dots">${G5.map((_,i)=>`<i class="${i===o.i?'on':''}"></i>`).join('')}</div><button class="btn wide" data-a="ob5">${o.i<2?X('التالي','Next'):X('لنبدأ!','Let\'s go!')}</button></div>`}
+ if(o.st===5)return vGuide();
  return ''}
 function inviteNote(){const p=pendInv();if(p.g)return `<div class="card chl">👥 ${X('تمت دعوتك إلى مجموعة! أدخل اسمك للانضمام.','You were invited to a group! Enter your name to join.')}</div>`;if(p.c)return `<div class="card chl">⚔️ ${X('لديك تحدٍّ ينتظرك! أدخل اسمك أولًا.','A challenge is waiting! Enter your name first.')}</div>`;if(p.r)return `<div class="card chl">👥 ${X('دُعيت إلى مسابقة جماعية!','You were invited to a team battle!')}</div>`;return ''}
 function pendInv(){try{return{g:localStorage.getItem('sh-g'),c:localStorage.getItem('sh-c'),r:localStorage.getItem('sh-r')}}catch(e){return{}}}
-function obFinish(l){S.level=l;S.guided=false;K.ob={st:5,i:0};if(!S.start)S.start=today();save();render()}
+function obFinish(l){S.level=l;S.guided=false;K.ob={st:5,i:0};K.gi=0;if(!S.start)S.start=today();save();render()}
 function handleInv(){if(!FB||!S.guided||S.level<0)return;const p=pendInv();try{localStorage.removeItem('sh-g');localStorage.removeItem('sh-c');localStorage.removeItem('sh-r')}catch(e){}if(p.g)groupJoin(p.g);if(p.c)chalOpen(p.c);if(p.r)rJoin(p.r)}
 (()=>{try{const q=new URLSearchParams(location.search);['g','c','r'].forEach(k=>{const v=q.get(k);if(v)localStorage.setItem('sh-'+k,normCode(v))});if(q.toString())history.replaceState(null,'',location.pathname+location.hash)}catch(e){}})();
 
@@ -428,15 +494,19 @@ function closePop(){K.pop=null;$('#pop').classList.remove('on')}
 function applyLang(){window.__SH_LANG=S.lang||'ar_en';const h=document.documentElement;h.dir=enMain()?'ltr':'rtl';h.lang=enMain()?'en':'ar'}
 function render(){if(G||TP)return;applyLang();document.body.classList.toggle('nopr',!prOn());const app=$('#app');let v=(location.hash||'#today').slice(1)||'today';
  if(S.level<0||!S.nick||!S.guided){document.body.classList.remove('has-nav');app.innerHTML=vOnb();return}
+ if(K.gshow){document.body.classList.remove('has-nav');app.innerHTML=vGuide();return}
  if(v==='set'){app.innerHTML=header()+`<main class="wrap">${vSet()}</main>`;document.body.classList.remove('has-nav');return}
  if(!TABS.some(t=>t[0]===v))v='today';
  if(T&&!T.done&&(['week','star'].includes(T.kind)&&v!=='test'||['chal','chmake'].includes(T.kind)&&v!=='play'))T=null;
  let body=v==='today'?vToday():v==='words'?vWords():v==='test'?vTest():v==='play'?vPlay():vRank();
  if(v!=='play'&&RM)body=`<a class="gline" href="#play">👥 ${X('أنت في غرفة مسابقة — اضغط للعودة','You are in a battle room — tap to return')}</a>`+body;
+ if(!T&&!RM)body=tipCard(v)+body;
+ if(v==='today')body=body.replace('<div class="dayhd">',a2hsCard()+'<div class="dayhd">');
  if(K.cele)body=celeHTML()+body;
+ if(K.a2)body=a2Modal()+body;
  app.innerHTML=header()+`<main class="wrap">${body}</main>`+tabs(v);document.body.classList.add('has-nav');
  const tm=$('#tmsgs');if(tm)tm.scrollTop=tm.scrollHeight}
-function celeHTML(){const lv=K.lvup;return `<div class="cele" data-a="celex"><div class="celein"><div class="gico">${lv?'🎓':'🎉'}</div><h2 class="cen">${lv?X('أنهيت الهانغول! انتقلت إلى المستوى المبتدئ.','Hangul done! You moved to Beginner.'):X('أحسنت! أكملت درس اليوم','Great job! Today is done')}</h2><p class="cen">🔥 <b dir="ltr">${streak()}</b> ${X('أيام متتالية','day streak')}</p><button class="btn wide">${X('رائع','Nice')}</button></div></div>`}
+function celeHTML(){const lv=K.lvup;return `<div class="cele"><div class="celein"><div class="gico">${lv?'🎓':'🎉'}</div><h2 class="cen">${lv?X('أنهيت الهانغول! انتقلت إلى المستوى المبتدئ.','Hangul done! You moved to Beginner.'):X('أحسنت! أكملت درس اليوم','Great job! Today is done')}</h2><p class="cen">🔥 <b dir="ltr">${streak()}</b> ${X('أيام متتالية','day streak')}</p>${isStandalone()?'':`<p class="note cen">📱 ${X('أضف التطبيق إلى الشاشة الرئيسية لتعود غدًا بسهولة!','Add the app to your home screen to come back easily tomorrow!')}</p><button class="btn ghost wide" data-a="a2open">${X('كيف أضيفه؟','How to add it?')}</button>`}<button class="btn wide" data-a="celex">${X('رائع','Nice')}</button></div></div>`}
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;if(el.tagName==='INPUT'&&el.type==='checkbox')return;const a=el.dataset.a;if(el.tagName==='A'&&a!=='rkg')e.preventDefault();act(a,el)});
@@ -524,7 +594,16 @@ function act(a,el){const d=S.level>=0&&S.guided?plan():null,x=d&&d.x,ds=el.datas
  case 'ob2':{const o=K.ob,q=SH.LTH[o.i];if(ds.v===q.ko)o.ok++;o.i++;if(o.i>=4){if(o.ok<3)K.ob={st:4,rec:0,why:X('يبدو أن الأفضل أن تبدأ من الحروف.','Starting from the letters looks best.')};else K.ob={st:3,i:0,sc:{1:0,2:0,3:0}}}else{const nk=SH.LTH[o.i].ko;setTimeout(()=>say(nk),300)}render();break}
  case 'ob3':{const o=K.ob,q=SH.LT[o.i];if(+ds.v===q.a)o.sc[q.l]++;o.i++;if(o.i>=15){const s=o.sc,tot=s[1]+s[2]+s[3];const rec=s[1]<3?1:(s[2]>=3&&s[3]>=3?3:s[2]>=3?2:1);K.ob={st:4,rec,why:X('النتيجة','Score')+` <span dir="ltr">${tot}/15</span>`}}render();break}
  case 'ob4':obFinish(+ds.l);break;
- case 'ob5':{K.ob.i++;if(K.ob.i>=3){S.guided=true;save();K.open=null;location.hash='#today';render();if(FB){ensureAccount().then(()=>{pushBoard();handleInv()})}}else render();break}
+ case 'gnext':{K.gi=(K.gi|0)+1;if(K.gi>=GUIDE.length){K.gi=0;K.gshow=0;if(!S.guided){S.guided=true;save();K.open=null;location.hash='#today';render();if(FB){ensureAccount().then(()=>{pushBoard();handleInv()})}}else render()}else render();window.scrollTo(0,0);break}
+ case 'gprev':K.gi=Math.max(0,(K.gi|0)-1);render();break;
+ case 'gskip':K.gi=GUIDE.length-1;render();break;
+ case 'guide':K.gi=0;K.gshow=1;render();window.scrollTo(0,0);break;
+ case 'noop':break;
+ case 'tipsreset':S.tips={};save();toast('✓');break;
+ case 'tipx':S.tips=S.tips||{};S.tips[ds.k]=1;save();render();break;
+ case 'a2open':K.a2=1;K.cele=false;render();break;
+ case 'a2close':K.a2=0;render();break;
+ case 'a2later':S.a2At=addD(today(),3);save();render();break;
  }
 }
 
